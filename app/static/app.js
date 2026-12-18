@@ -52,11 +52,13 @@
     viewerPageTitle: document.getElementById('viewerPageTitle'),
     viewerPageLabel: document.getElementById('viewerPageLabel'),
     viewerPageCounter: document.getElementById('viewerPageCounter'),
+    viewerPanel: document.getElementById('viewerPanel'),
     viewerMainImg: document.getElementById('viewerMainImg'),
     viewerThumbs: document.getElementById('viewerThumbs'),
     prevPageBtn: document.getElementById('prevPageBtn'),
     nextPageBtn: document.getElementById('nextPageBtn'),
     zoomStageBtn: document.getElementById('zoomStageBtn'),
+    phoneHint: document.getElementById('phoneHint'),
     demoModal: document.getElementById('demoModal'),
     demoModalTitle: document.getElementById('demoModalTitle'),
     demoModalLabel: document.getElementById('demoModalLabel'),
@@ -75,6 +77,7 @@
     sumTeacher: document.getElementById('sumTeacher'),
     sumSeriesPhone: document.getElementById('sumSeriesPhone'),
     sumAmount: document.getElementById('sumAmount'),
+    step3AmountHighlight: document.getElementById('step3AmountHighlight'),
     instapayHandle: document.getElementById('instapayHandle'),
     instapayDirectLink: document.getElementById('instapayDirectLink'),
     vodafonePhone: document.getElementById('vodafonePhone'),
@@ -82,6 +85,9 @@
     instapayRecipient: document.getElementById('instapayRecipient'),
     receiptForm: document.getElementById('receiptForm'),
     receiptInput: document.getElementById('receiptInput'),
+    receiptDropzone: document.getElementById('receiptDropzone'),
+    receiptDropTitle: document.getElementById('receiptDropTitle'),
+    receiptDropSub: document.getElementById('receiptDropSub'),
     receiptPreviewBox: document.getElementById('receiptPreviewBox'),
     receiptPreviewImg: document.getElementById('receiptPreviewImg'),
     uploadReceiptBtn: document.getElementById('uploadReceiptBtn'),
@@ -95,6 +101,18 @@
     downloadArea: document.getElementById('downloadArea'),
     downloadLinksList: document.getElementById('downloadLinksList'),
     downloadMeta: document.getElementById('downloadMeta'),
+    mobileStep1Bar: document.getElementById('mobileStep1Bar'),
+    mobileBarSummary: document.getElementById('mobileBarSummary'),
+    mobileBarPrice: document.getElementById('mobileBarPrice'),
+    mobileToStep2Btn: document.getElementById('mobileToStep2Btn'),
+    openTrackModalBtn: document.getElementById('openTrackModalBtn'),
+    trackOrderModal: document.getElementById('trackOrderModal'),
+    trackOrderForm: document.getElementById('trackOrderForm'),
+    trackCodeInput: document.getElementById('trackCodeInput'),
+    trackOrderSubmitBtn: document.getElementById('trackOrderSubmitBtn'),
+    closeTrackModalBtn: document.getElementById('closeTrackModalBtn'),
+    trackOrderStatus: document.getElementById('trackOrderStatus'),
+    whatsappSupportLink: document.getElementById('whatsappSupportLink'),
   };
 
   function saveSession() {
@@ -155,9 +173,62 @@
     });
 
     saveSession();
+    syncMobileStickyBar();
     if (scrollTop) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  }
+
+  function syncMobileStickyBar() {
+    if (!els.mobileStep1Bar) return;
+    const count = state.selectedIds.size;
+    const show = state.currentStep === 1 && count > 0;
+    els.mobileStep1Bar.classList.toggle('hidden-block', !show);
+    document.body.classList.toggle('has-sticky-bar', show);
+    if (show) {
+      const total = calculateTotal();
+      els.mobileBarSummary.textContent = count === 3 ? 'الباقة الكاملة (3 مذكرات)' : `مختار: ${count} مذكرة`;
+      els.mobileBarPrice.textContent = `${total} ج.م`;
+    }
+  }
+
+  function normalizeDigits(str) {
+    const map = '٠١٢٣٤٥٦٧٨٩';
+    return String(str || '').replace(/[٠-٩]/g, (d) => String(map.indexOf(d)));
+  }
+
+  function validatePhone(showMessage) {
+    const digits = normalizeDigits(els.phoneInput.value).replace(/\D/g, '');
+    const isValid = digits.length >= 10;
+    if (els.phoneHint) {
+      if (!isValid && showMessage) {
+        els.phoneHint.textContent = 'اكتب رقم هاتف صحيح (11 رقماً مثل 01090301110) ليصلك رابط المذكرة على واتساب.';
+        els.phoneHint.classList.remove('hidden-block');
+      } else {
+        els.phoneHint.classList.add('hidden-block');
+      }
+    }
+    return isValid;
+  }
+
+  function attachSwipe(el, onNext, onPrev) {
+    if (!el) return;
+    let startX = 0;
+    let startY = 0;
+    el.addEventListener('touchstart', (ev) => {
+      if (ev.touches.length !== 1) return;
+      startX = ev.touches[0].clientX;
+      startY = ev.touches[0].clientY;
+    }, { passive: true });
+    el.addEventListener('touchend', (ev) => {
+      if (!ev.changedTouches.length) return;
+      const dx = ev.changedTouches[0].clientX - startX;
+      const dy = ev.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (dx > 0) onNext();
+        else onPrev();
+      }
+    }, { passive: true });
   }
 
   function getSelectedNotebooks() {
@@ -234,8 +305,10 @@
     }
 
     els.sumAmount.textContent = `${total} ج.م`;
+    if (els.step3AmountHighlight) els.step3AmountHighlight.textContent = `${total} ج.م`;
     els.sumTeacher.textContent = teacherRaw || 'لم يُكتب بعد';
     els.sumSeriesPhone.textContent = [seriesRaw, phoneRaw].filter(Boolean).join(' | ') || 'لم يُكتبا بعد';
+    syncMobileStickyBar();
     syncPreviewNotebookChoices();
   }
 
@@ -413,6 +486,9 @@
 
       els.customizerStatus.className = 'status-banner is-success';
       els.customizerStatus.textContent = `تم تجهيز المعاينة المجانية باسمك خلال ${(data.elapsed_ms / 1000).toFixed(1)} ثانية. اضغط على الصفحة لتكبيرها.`;
+      if (window.innerWidth <= 960 && els.viewerPanel) {
+        els.viewerPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     } catch (err) {
       els.customizerStatus.className = 'status-banner is-error';
       els.customizerStatus.textContent = err.message;
@@ -423,6 +499,10 @@
 
   async function createOrderAndGoToStep3() {
     if (!els.customizerForm.reportValidity()) return;
+    if (!validatePhone(true)) {
+      els.phoneInput.focus();
+      return;
+    }
     const ids = [...state.selectedIds].sort((a, b) => a - b);
     if (!ids.length) {
       goToStep(1);
@@ -452,6 +532,7 @@
       state.currentOrder = data.order;
       els.sumOrderCode.textContent = data.order.order_code;
       els.sumAmount.textContent = `${data.order.amount} ج.م`;
+      if (els.step3AmountHighlight) els.step3AmountHighlight.textContent = `${data.order.amount} ج.م`;
       els.finalOrderCode.textContent = data.order.order_code;
       els.uploadReceiptBtn.disabled = false;
       els.aiResultBox.classList.add('hidden-block');
@@ -471,7 +552,11 @@
     e.preventDefault();
     if (!state.currentOrder) return;
     const file = els.receiptInput.files[0];
-    if (!file) return;
+    if (!file) {
+      els.step3Status.className = 'status-banner is-error';
+      els.step3Status.textContent = 'اختر صورة إيصال التحويل أولاً من الزر بالأعلى.';
+      return;
+    }
 
     els.uploadReceiptBtn.disabled = true;
     els.step3Status.className = 'status-banner';
@@ -520,6 +605,7 @@
       state.currentOrder = order;
       els.sumOrderCode.textContent = order.order_code;
       els.sumAmount.textContent = `${order.amount} ج.م`;
+      if (els.step3AmountHighlight) els.step3AmountHighlight.textContent = `${order.amount} ج.م`;
       els.finalOrderCode.textContent = order.order_code;
 
       if (order.status === 'pending_payment') {
@@ -582,6 +668,8 @@
     els.watermarkText.value = '';
     els.heroQuickTeacher.value = '';
     els.receiptInput.value = '';
+    if (els.receiptDropzone) els.receiptDropzone.classList.remove('has-file');
+    if (els.receiptDropTitle) els.receiptDropTitle.textContent = 'اضغط هنا لاختيار صورة إيصال التحويل من المعرض';
     els.receiptPreviewBox.classList.add('hidden-block');
     els.aiResultBox.classList.add('hidden-block');
     els.downloadArea.classList.add('hidden-block');
@@ -611,6 +699,14 @@
       if (cfg.vodafone_cash) {
         els.vodafonePhone.textContent = cfg.vodafone_cash.phone;
         if (cfg.vodafone_cash.url) els.vodafoneDirectLink.href = cfg.vodafone_cash.url;
+        const waDigits = String(cfg.vodafone_cash.phone || '').replace(/\D/g, '');
+        if (waDigits) {
+          const intl = waDigits.startsWith('20') ? waDigits : `2${waDigits}`;
+          const waHref = `https://wa.me/${intl}?text=${encodeURIComponent('السلام عليكم، أحتاج مساعدة في موقع سلسلة المودة')}`;
+          document.querySelectorAll('.footer-support-link').forEach((link) => {
+            link.href = waHref;
+          });
+        }
       }
 
       state.notebooks = nbData.notebooks || [];
@@ -623,7 +719,10 @@
         if (saved.activePreviewNotebookId) {
           state.activePreviewNotebookId = Number(saved.activePreviewNotebookId);
         }
-        if (saved.teacherName) els.teacherName.value = saved.teacherName;
+        if (saved.teacherName) {
+          els.teacherName.value = saved.teacherName;
+          els.heroQuickTeacher.value = saved.teacherName;
+        }
         if (saved.seriesName) els.seriesName.value = saved.seriesName;
         if (saved.phone) els.phoneInput.value = saved.phone;
         if (saved.watermarkEdited) state.watermarkEdited = true;
@@ -664,7 +763,7 @@
     });
   });
 
-  els.toStep2Btn.addEventListener('click', () => {
+  function handleGoToStep2() {
     if (state.selectedIds.size === 0) {
       els.step1Error.textContent = 'اختر مذكرة واحدة على الأقل (أو اضغط على «+ إضافة الثلاث مذكرات معاً») للمتابعة.';
       els.step1Error.classList.remove('hidden-block');
@@ -673,7 +772,12 @@
     els.step1Error.classList.add('hidden-block');
     syncPreviewNotebookChoices();
     goToStep(2);
-  });
+  }
+
+  els.toStep2Btn.addEventListener('click', handleGoToStep2);
+  if (els.mobileToStep2Btn) {
+    els.mobileToStep2Btn.addEventListener('click', handleGoToStep2);
+  }
 
   els.backToStep1Btn.addEventListener('click', () => goToStep(1));
   els.backToStep2Btn.addEventListener('click', () => goToStep(2));
@@ -693,8 +797,17 @@
     input.addEventListener('input', () => {
       syncWatermarkDefault();
       syncHeroAndSummary();
+      if (input === els.phoneInput && els.phoneInput.value.trim()) {
+        validatePhone(true);
+      } else if (input === els.phoneInput) {
+        validatePhone(false);
+      }
       saveSession();
     });
+  });
+
+  els.phoneInput.addEventListener('blur', () => {
+    if (els.phoneInput.value.trim()) validatePhone(true);
   });
 
   els.watermarkText.addEventListener('input', () => {
@@ -719,6 +832,30 @@
     state.viewerIndex = Math.min(state.viewerPages.length - 1, state.viewerIndex + 1);
     renderViewer();
   });
+
+  attachSwipe(
+    els.viewerMainImg,
+    () => {
+      state.viewerIndex = Math.min(state.viewerPages.length - 1, state.viewerIndex + 1);
+      renderViewer();
+    },
+    () => {
+      state.viewerIndex = Math.max(0, state.viewerIndex - 1);
+      renderViewer();
+    },
+  );
+
+  attachSwipe(
+    els.demoMainImg,
+    () => {
+      state.demoIndex = Math.min(state.demoPages.length - 1, state.demoIndex + 1);
+      renderDemoModal();
+    },
+    () => {
+      state.demoIndex = Math.max(0, state.demoIndex - 1);
+      renderDemoModal();
+    },
+  );
 
   els.zoomStageBtn.addEventListener('click', () => {
     const current = state.viewerPages[state.viewerIndex];
@@ -758,8 +895,12 @@
     const file = els.receiptInput.files[0];
     if (!file) {
       els.receiptPreviewBox.classList.add('hidden-block');
+      if (els.receiptDropzone) els.receiptDropzone.classList.remove('has-file');
+      if (els.receiptDropTitle) els.receiptDropTitle.textContent = 'اضغط هنا لاختيار صورة إيصال التحويل من المعرض';
       return;
     }
+    if (els.receiptDropzone) els.receiptDropzone.classList.add('has-file');
+    if (els.receiptDropTitle) els.receiptDropTitle.textContent = `تم اختيار الصورة: ${file.name} (اضغط للتغيير)`;
     const reader = new FileReader();
     reader.onload = (ev) => {
       els.receiptPreviewImg.src = ev.target.result;
@@ -767,6 +908,43 @@
     };
     reader.readAsDataURL(file);
   });
+
+  if (els.openTrackModalBtn && els.trackOrderModal) {
+    els.openTrackModalBtn.addEventListener('click', () => {
+      els.trackOrderStatus.classList.add('hidden-block');
+      els.trackOrderModal.classList.remove('hidden-block');
+      els.trackCodeInput.focus();
+    });
+    els.closeTrackModalBtn.addEventListener('click', () => {
+      els.trackOrderModal.classList.add('hidden-block');
+    });
+    els.trackOrderModal.addEventListener('click', (e) => {
+      if (e.target === els.trackOrderModal) els.trackOrderModal.classList.add('hidden-block');
+    });
+    els.trackOrderForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = els.trackCodeInput.value.trim().toUpperCase();
+      if (!code) return;
+      els.trackOrderSubmitBtn.disabled = true;
+      els.trackOrderStatus.classList.add('hidden-block');
+      try {
+        const res = await fetch(apiUrl(`/api/orders/${encodeURIComponent(code)}`));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'لم يتم العثور على طلب بهذا الكود');
+        els.trackOrderModal.classList.add('hidden-block');
+        await checkOrderStatus(data.order.order_code);
+        const targetStep = data.order.status === 'pending_payment' ? 3 : 4;
+        state.maxReachedStep = Math.max(state.maxReachedStep, targetStep);
+        goToStep(targetStep);
+      } catch (err) {
+        els.trackOrderStatus.className = 'status-banner is-error';
+        els.trackOrderStatus.textContent = err.message;
+        els.trackOrderStatus.classList.remove('hidden-block');
+      } finally {
+        els.trackOrderSubmitBtn.disabled = false;
+      }
+    });
+  }
 
   els.resetSessionBtn.addEventListener('click', resetAll);
   els.startFreshBtn.addEventListener('click', resetAll);

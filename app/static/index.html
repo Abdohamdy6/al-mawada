@@ -23,10 +23,10 @@
         <span>سلسلة المودة</span>
       </a>
       <nav class="wizard-nav" aria-label="خطوات الطلب">
-        <button type="button" class="wizard-step-btn is-active" data-step-target="1">1. اختيار المذكرات</button>
-        <button type="button" class="wizard-step-btn" data-step-target="2" disabled>2. الاسم والمعاينة</button>
-        <button type="button" class="wizard-step-btn" data-step-target="3" disabled>3. الدفع والإيصال</button>
-        <button type="button" class="wizard-step-btn" data-step-target="4" disabled>4. التحقق والاستلام</button>
+        <button type="button" class="wizard-step-btn is-active" data-step-target="1"><span class="step-label-full">1. اختيار المذكرات</span><span class="step-label-short">1 المذكرات</span></button>
+        <button type="button" class="wizard-step-btn" data-step-target="2" disabled><span class="step-label-full">2. الاسم والمعاينة</span><span class="step-label-short">2 الاسم</span></button>
+        <button type="button" class="wizard-step-btn" data-step-target="3" disabled><span class="step-label-full">3. الدفع والإيصال</span><span class="step-label-short">3 الدفع</span></button>
+        <button type="button" class="wizard-step-btn" data-step-target="4" disabled><span class="step-label-full">4. التحقق والاستلام</span><span class="step-label-short">4 الاستلام</span></button>
       </nav>
     </div>
   </header>
@@ -129,6 +129,7 @@
               <div class="field-group">
                 <label for="phoneInput">رقم الهاتف (سيُرسل عليه رابط التحميل)</label>
                 <input id="phoneInput" name="phone" type="tel" class="field-control" value="" placeholder="مثال: 01090301110" required minlength="6" maxlength="30">
+                <div id="phoneHint" class="field-hint hidden-block" role="alert"></div>
               </div>
               <div class="field-group">
                 <label for="opacitySelect">وضوح العلامة المائية</label>
@@ -160,7 +161,7 @@
             </div>
           </form>
 
-          <div class="viewer-panel">
+          <div id="viewerPanel" class="viewer-panel">
             <div class="viewer-toolbar">
               <div>
                 <strong id="viewerPageTitle">معاينة مجانية (7 صفحات مختارة)</strong>
@@ -177,6 +178,7 @@
                 <img id="viewerMainImg" src="/media/static/nb_1_demo_1.jpg" alt="معاينة صفحة المذكرة">
               </button>
             </div>
+            <div class="swipe-hint pages-figure">اسحب الصفحة يميناً أو يساراً للتنقل، أو اضغط عليها للتكبير</div>
             <div id="viewerThumbs" class="viewer-thumbs"></div>
           </div>
         </div>
@@ -198,6 +200,11 @@
 
         <div class="step-guide-box">
           بياناتك محفوظة تلقائياً في المتصفح: لو خرجت لتطبيق إنستاباي أو فودافون كاش لإتمام التحويل وإحضار الصورة ثم عدت، ستجد طلبك مفتوحاً هنا كما هو.
+        </div>
+
+        <div class="payment-amount-banner">
+          <span>المبلغ المطلوب تحويله الآن:</span>
+          <strong id="step3AmountHighlight" class="price-figure">0 ج.م</strong>
         </div>
 
         <div class="payment-methods-grid">
@@ -274,8 +281,15 @@
           <form id="receiptForm" class="form-panel">
             <h3>رفع صورة إيصال التحويل</h3>
             <div class="field-group">
-              <label for="receiptInput">اختر صورة الإيصال (إنستاباي أو فودافون كاش)</label>
-              <input id="receiptInput" name="receipt" type="file" accept="image/png,image/jpeg,image/webp" class="field-control" required>
+              <input id="receiptInput" name="receipt" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only-input">
+              <label for="receiptInput" id="receiptDropzone" class="upload-dropzone">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M12 16V4m0 0-4 4m4-4 4 4"/>
+                  <path d="M4 16.5v1A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-1"/>
+                </svg>
+                <strong id="receiptDropTitle">اضغط هنا لاختيار صورة إيصال التحويل من المعرض</strong>
+                <span id="receiptDropSub" class="pages-figure">يدعم لقطات شاشة إنستاباي أو فودافون كاش</span>
+              </label>
             </div>
 
             <div id="receiptPreviewBox" class="receipt-preview-box hidden-block">
@@ -295,6 +309,10 @@
         <div class="wizard-footer-nav">
           <button type="button" id="backToStep2Btn" class="btn btn-secondary">السابق: تعديل البيانات</button>
           <button type="button" id="resetSessionBtn" class="btn btn-secondary">بدء طلب جديد</button>
+        </div>
+        <div class="step-help-note">
+          <span>واجهت مشكلة في التحويل أو رفع الإيصال؟</span>
+          <a href="https://wa.me/201090301110?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%AF%D9%81%D8%B9%20%D8%B9%D9%84%D9%89%20%D9%85%D9%88%D9%82%D8%B9%20%D8%B3%D9%84%D8%B3%D9%84%D8%A9%20%D8%A7%D9%84%D9%85%D9%88%D8%AF%D8%A9" target="_blank" rel="noopener noreferrer" class="footer-support-link">تواصل معنا واتساب</a>
         </div>
       </div>
     </section>
@@ -332,6 +350,10 @@
           <button type="button" id="backToStep3Btn" class="btn btn-secondary">العودة لرفع إيصال آخر</button>
           <button type="button" id="startFreshBtn" class="btn btn-secondary">إنشاء طلب لمذكرة أخرى</button>
         </div>
+        <div class="step-help-note">
+          <span>تأخر التفعيل أو واجهت مشكلة في التحميل؟</span>
+          <a href="https://wa.me/201090301110?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%AA%D8%A7%D8%A8%D8%B9%D8%A9%20%D8%B7%D9%84%D8%A8%D9%8A%20%D8%B9%D9%84%D9%89%20%D9%85%D9%88%D9%82%D8%B9%20%D8%B3%D9%84%D8%B3%D9%84%D8%A9%20%D8%A7%D9%84%D9%85%D9%88%D8%AF%D8%A9" target="_blank" rel="noopener noreferrer" class="footer-support-link">تواصل معنا واتساب</a>
+        </div>
       </div>
     </section>
   </main>
@@ -366,10 +388,35 @@
     <img id="lightboxImg" class="lightbox-img" src="/media/static/nb_1_demo_1.jpg" alt="صفحة مكبرة">
   </div>
 
+  <div id="trackOrderModal" class="lightbox-backdrop hidden-block" role="dialog" aria-modal="true" aria-label="متابعة طلب سابق">
+    <div class="demo-modal-panel track-modal-panel">
+      <div class="viewer-toolbar">
+        <strong>متابعة طلب سابق</strong>
+        <button type="button" id="closeTrackModalBtn" class="btn btn-secondary">إغلاق</button>
+      </div>
+      <form id="trackOrderForm" class="field-group">
+        <label for="trackCodeInput">أدخل كود الطلب الخاص بك (مثال: MWD-B19146)</label>
+        <input id="trackCodeInput" type="text" dir="ltr" class="field-control" placeholder="MWD-XXXXXX" required maxlength="30">
+        <div id="trackOrderStatus" class="status-banner hidden-block" role="alert"></div>
+        <button type="submit" id="trackOrderSubmitBtn" class="btn btn-primary">عرض حالة الطلب</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="mobileStep1Bar" class="mobile-sticky-bar hidden-block" role="region" aria-label="ملخص الاختيار">
+    <div class="mobile-sticky-info">
+      <strong id="mobileBarSummary">مختار: 1 مذكرة</strong>
+      <span id="mobileBarPrice" class="price-figure">100 ج.م</span>
+    </div>
+    <button type="button" id="mobileToStep2Btn" class="btn btn-primary">التالي: الاسم والمعاينة</button>
+  </div>
+
   <footer class="site-footer">
     <div class="container footer-inner">
       <span>سلسلة المودة لمذكرات اللغة العربية</span>
       <div class="footer-links">
+        <button type="button" id="openTrackModalBtn" class="footer-action-btn">لديك كود طلب سابق؟</button>
+        <a id="whatsappSupportLink" href="https://wa.me/201090301110?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9%20%D9%81%D9%8A%20%D9%85%D9%88%D9%82%D8%B9%20%D8%B3%D9%84%D8%B3%D9%84%D8%A9%20%D8%A7%D9%84%D9%85%D9%88%D8%AF%D8%A9" target="_blank" rel="noopener noreferrer" class="footer-support-link">واجهت مشكلة؟ تواصل معنا واتساب</a>
         <a href="#top">العودة لأعلى الصفحة</a>
       </div>
     </div>
