@@ -573,7 +573,7 @@
       state.currentOrder = data.order;
       els.finalOrderCode.textContent = data.order.order_code;
       els.checkoutStatus.className = 'status-banner is-success';
-      els.checkoutStatus.textContent = 'تم استلام إيصال التحويل بنجاح، وجاري مراجعته وتأكيده الآن. ستظهر روابط تحميل المذكرات هنا تلقائياً فور التأكيد.';
+      els.checkoutStatus.textContent = 'تم استلام إيصال التحويل بنجاح، وجاري مراجعته وتأكيده الآن. ستظهر روابط التحميل هنا تلقائياً فور التأكيد، وسيتم إرسال المذكرات لك على واتساب.';
       goToStep(4);
       startPolling(data.order.order_code);
     } catch (err) {
@@ -602,11 +602,11 @@
       } else if (order.status === 'awaiting_admin') {
         els.uploadReceiptBtn.disabled = true;
         els.checkoutStatus.className = 'status-banner is-success';
-        els.checkoutStatus.textContent = `طلبك (${order.order_code}) بانتظار تأكيد التحويل... ستظهر ملفات التحميل هنا تلقائياً.`;
+        els.checkoutStatus.textContent = `طلبك (${order.order_code}) بانتظار تأكيد التحويل... ستظهر ملفات التحميل هنا تلقائياً، وسيتم إرسال المذكرات لك على واتساب.`;
         startPolling(order.order_code);
       } else if (order.status === 'generating') {
         els.checkoutStatus.className = 'status-banner is-success';
-        els.checkoutStatus.textContent = 'تم تأكيد التحويل! جاري الآن طباعة اسمك وعلامتك المائية وتجهيز ملف PDF...';
+        els.checkoutStatus.textContent = 'تم تأكيد التحويل! جاري الآن طباعة اسمك وعلامتك المائية وتجهيز ملف PDF... وستظهر هنا فوراً وسيتم إرسال المذكرات لك على واتساب.';
         startPolling(order.order_code);
       } else if (order.status === 'approved' && data.download_links && data.download_links.length) {
         stopPolling();
