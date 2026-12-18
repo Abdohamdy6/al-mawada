@@ -2,7 +2,7 @@ services:
   - type: web
     name: almawadda-notebooks
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/config
     envVars:
       - key: DEMO_MODE

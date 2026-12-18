@@ -169,7 +169,7 @@ async def serve_admin():
 
 @app.get("/{asset_name}")
 async def serve_root_static(asset_name: str):
-    if asset_name in ("tokens.css", "base.css", "styles.css", "app.js"):
+    if asset_name in ("tokens.css", "base.css", "styles.css", "app.js", "config.js"):
         return FileResponse(str(STATIC_DIR / asset_name))
     raise HTTPException(status_code=404, detail="Not found")
 

@@ -68,12 +68,12 @@ SHOWCASE_PAGES: dict[int, list[tuple[int, str]]] = {
     ],
     3: [
         (0, "الغلاف الخارجي"),
-        (1, "توجيهات ومواصفات الامتحان"),
         (2, "درس القراءة المقرر"),
         (18, "اختبار الوحدة الأولى"),
         (85, "قواعد المشتقات الستة"),
         (93, "بنك 100 سؤال نحو"),
         (101, "نموذج البوكلت الشامل"),
+        (118, "نموذج الإجابة الشامل"),
     ],
 }
 
@@ -96,6 +96,14 @@ BRAND_KEYWORDS = (
     "نلتقي لنرتقي",
     "٣٥٩٣٧٠٦٩٠١٠",
     "01096073953",
+    "سلسلة أيلن",
+    "أيلن في اللغة",
+    "آية عبد المنعم",
+    "العزالي",
+    "01010209508",
+    "معا نحو التفوق",
+    "معً ا نحو التفوق",
+    "مًع ا نحو التفوق",
     "مذكرة الوسام",
     "الأستاذة وسام",
     "01004984782",
@@ -214,8 +222,8 @@ def _redact_cover_and_inner(doc: fitz.Document, notebook_id: int) -> None:
         ]
     elif notebook_id == 3:
         cover_rects = [
-            fitz.Rect(145, 48, 450, 102),
-            fitz.Rect(190, 652, 405, 752),
+            fitz.Rect(178, 46, 417, 108),   # سلسلة أيلن / الفصيح in top blue pill
+            fitz.Rect(145, 654, 450, 752),  # إعداد + اسم الأستاذ + للتواصل والاستفسار
         ]
     _apply_redactions_safe(p0, cover_rects)
 
@@ -232,7 +240,10 @@ def _redact_cover_and_inner(doc: fitz.Document, notebook_id: int) -> None:
         elif notebook_id == 2:
             rects.append(fitz.Rect(14, 813, 345, 840))
         elif notebook_id == 3:
-            rects.append(fitz.Rect(75, 813, 520, 840))
+            rects.append(fitz.Rect(15, 813, 580, 841))
+            if pi == 118:
+                # Clean the entire green header banner on answer-key page 119 so we restamp it cleanly
+                rects.append(fitz.Rect(40, 26, 555, 85))
 
         blocks = page.get_text("dict")["blocks"]
         for b in blocks:
@@ -252,8 +263,11 @@ def _redact_cover_and_inner(doc: fitz.Document, notebook_id: int) -> None:
 
                 # Check span by span if line mixes curriculum + branding
                 def _span_is_brand(stxt: str) -> bool:
-                    n = _norm_ar(stxt).strip(" —|/•:")
-                    return _has_brand(stxt) or n in ("الأستاذ", "الستاذ", "استاذ", "أستاذ", "إعداد", "عداد")
+                    n = _norm_ar(stxt).strip(" —|/•:«»()")
+                    return _has_brand(stxt) or n in (
+                        "الأستاذ", "الستاذ", "استاذ", "أستاذ",
+                        "الأستاذة", "أستاذة", "إعداد", "عداد", "للتواصل",
+                    )
 
                 has_non_brand_span = any(
                     not _span_is_brand(s["text"]) and len(_norm_ar(s["text"])) > 6
@@ -418,24 +432,24 @@ def _stamp_cover(
             archive=FONT_ARCHIVE,
         )
     elif notebook_id == 3:
-        # Top blue pill: [125.8, 42.0, 469.2, 107.5], center_x=297.5
+        # Top blue pill: [178.4, 42.0, 416.6, 111.3], center_x=297.5
         page.insert_htmlbox(
-            fitz.Rect(132, 48, 463, 104),
-            f'<div style="font-family:\'ArDisplay\';font-size:27pt;color:#FFFFFF;line-height:1.4;">{s_esc}</div>',
+            fitz.Rect(184, 52, 411, 105),
+            f'<div style="font-family:\'ArDisplay\';font-size:26pt;color:#FFFFFF;line-height:1.35;">{s_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-        # Bottom dark teal card: [68.0, 641.5, 527.0, 769.9], center_x=297.5
+        # Bottom dark teal card: [60.0, 644.8, 535.0, 769.9], center_x=297.5
         page.insert_htmlbox(
-            fitz.Rect(88, 650, 507, 715),
+            fitz.Rect(88, 652, 507, 715),
             f'<div style="font-family:\'ArReg\';font-size:11pt;color:#F3D98B;line-height:1.25;">إعداد</div>'
             f'<div style="font-family:\'ArBold\';font-size:19pt;color:#FFFFFF;margin-top:3px;line-height:1.3;">{t_raw_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-        # Outlined phone pill: [173.6, 718.6, 421.4, 752.9], center_x=297.5
+        # Outlined phone pill: [169.6, 718.6, 425.4, 752.9], center_x=297.5
         page.insert_htmlbox(
-            fitz.Rect(178, 723, 417, 750),
+            fitz.Rect(174, 723, 421, 750),
             f'<div style="font-family:\'ArBold\';font-size:11.5pt;color:#FFFFFF;line-height:1.45;">للتواصل والاستفسار: {p_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
@@ -501,6 +515,25 @@ def _stamp_inner_page(
         page.insert_htmlbox(
             fitz.Rect(16, 815, 344, 837),
             f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#15365C;text-align:left;line-height:1.35;">{s_esc} | {t_esc} | {p_esc}</div>',
+            css=css,
+            archive=FONT_ARCHIVE,
+        )
+    elif notebook_id == 3 and page_num == 119:
+        page.insert_htmlbox(
+            fitz.Rect(45, 28, 550, 85),
+            f'<div style="text-align:center;line-height:1.25;">'
+            f'<div style="font-family:\'ArBold\';font-size:9.5pt;color:#F3D98B;">{s_esc} — الشهادة الإعدادية (الصف الثالث الإعدادي)</div>'
+            f'<div style="font-family:\'ArDisplay\';font-size:16.5pt;color:#FFFFFF;margin-top:1px;">نموذج الإجابة النموذجي الشامل للمراجعة النهائية</div>'
+            f'<div style="font-family:\'ArReg\';font-size:9pt;color:#E2E8F0;margin-top:2px;">الفصل الدراسي الأول 2026 / 2027 &nbsp;|&nbsp; {t_prep_esc} &nbsp;|&nbsp; {p_esc}</div>'
+            f'</div>',
+            css=css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(45, 816, 550, 837),
+            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#1B4332;text-align:center;line-height:1.35;">'
+            f'{s_esc} &nbsp;|&nbsp; {t_prep_esc} &nbsp;|&nbsp; {p_esc} &nbsp;|&nbsp; صفحة {page_num} من {total_pages}'
+            f'</div>',
             css=css,
             archive=FONT_ARCHIVE,
         )

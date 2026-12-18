@@ -1,5 +1,7 @@
 (() => {
   const SESSION_KEY = 'almawadda_session_v1';
+  const API_BASE = (window.API_BASE || '').replace(/\/$/, '');
+  const apiUrl = (path) => (!path || path.startsWith('http') ? path : `${API_BASE}${path}`);
 
   const state = {
     notebooks: [],
@@ -189,7 +191,7 @@
       const specs = (nb.highlights || []).map((h) => `<li>${h}</li>`).join('');
       return `
         <article class="notebook-item ${isChecked ? 'is-selected' : ''}">
-          <img class="notebook-thumb" src="${nb.cover_url}" alt="غلاف مذكرة ${nb.grade}">
+          <img class="notebook-thumb" src="${apiUrl(nb.cover_url)}" alt="غلاف مذكرة ${nb.grade}">
           <div class="notebook-body">
             <h3>${nb.grade}</h3>
             <p class="notebook-desc">${nb.description}</p>
@@ -264,7 +266,7 @@
     state.viewerIndex = idx;
     const current = state.viewerPages[idx];
 
-    els.viewerMainImg.src = current.url;
+    els.viewerMainImg.src = apiUrl(current.url);
     els.viewerMainImg.alt = `${current.label} — صفحة ${current.page_num || idx + 1}`;
     els.viewerPageLabel.textContent = `${current.label} (صفحة ${current.page_num || idx + 1})`;
     els.viewerPageCounter.textContent = `${idx + 1} / ${total}`;
@@ -273,7 +275,7 @@
 
     els.viewerThumbs.innerHTML = state.viewerPages.map((p, i) => `
       <button type="button" class="thumb-btn ${i === idx ? 'is-active' : ''}" data-index="${i}" aria-label="عرض ${p.label}">
-        <img src="${p.url}" alt="${p.label}">
+        <img src="${apiUrl(p.url)}" alt="${p.label}">
       </button>
     `).join('');
 
@@ -293,7 +295,7 @@
     els.customizerStatus.textContent = 'جاري تجهيز 7 صفحات مجانية باسمك وعلامتك المائية...';
 
     try {
-      const res = await fetch('/api/preview', {
+      const res = await fetch(apiUrl('/api/preview'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -339,7 +341,7 @@
     els.downloadArea.classList.add('hidden-block');
 
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch(apiUrl('/api/orders'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -384,7 +386,7 @@
     try {
       const fd = new FormData();
       fd.append('receipt', file);
-      const res = await fetch(`/api/orders/${state.currentOrder.order_code}/receipt`, {
+      const res = await fetch(apiUrl(`/api/orders/${state.currentOrder.order_code}/receipt`), {
         method: 'POST',
         body: fd,
       });
@@ -418,7 +420,7 @@
 
   async function checkOrderStatus(code) {
     try {
-      const res = await fetch(`/api/orders/${code}`);
+      const res = await fetch(apiUrl(`/api/orders/${code}`));
       if (!res.ok) return;
       const data = await res.json();
       const order = data.order;
@@ -441,7 +443,7 @@
         els.checkoutStatus.className = 'status-banner is-success';
         els.checkoutStatus.textContent = 'تمت الموافقة وتوليد مذكراتك الكاملة بنجاح!';
         els.downloadLinksList.innerHTML = data.download_links.map((item) => `
-          <a href="${item.url}" class="btn btn-primary" download>
+          <a href="${apiUrl(item.url)}" class="btn btn-primary" download>
             تحميل مذكرة ${item.grade} (${item.pages_count} صفحة PDF)
           </a>
         `).join('');
@@ -493,8 +495,8 @@
   async function init() {
     try {
       const [cfgRes, nbRes] = await Promise.all([
-        fetch('/api/config'),
-        fetch('/api/notebooks'),
+        fetch(apiUrl('/api/config')),
+        fetch(apiUrl('/api/notebooks')),
       ]);
       const cfg = await cfgRes.json();
       const nbData = await nbRes.json();
@@ -599,7 +601,7 @@
   els.zoomStageBtn.addEventListener('click', () => {
     const current = state.viewerPages[state.viewerIndex];
     if (!current) return;
-    els.lightboxImg.src = current.url;
+    els.lightboxImg.src = apiUrl(current.url);
     els.lightboxCaption.textContent = `${current.label} (صفحة ${current.page_num || state.viewerIndex + 1})`;
     els.lightboxModal.classList.remove('hidden-block');
   });

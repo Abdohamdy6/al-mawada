@@ -105,7 +105,10 @@
     <img id="receiptModalImg" class="lightbox-img" src="" alt="صورة الإيصال">
   </div>
 
+  <script src="config.js"></script>
   <script>
+    const API_BASE = (window.API_BASE || '').replace(/\/$/, '');
+    const apiUrl = (path) => (path.startsWith('http') ? path : `${API_BASE}${path}`);
     const PIN_KEY = 'almawadda_admin_pin';
     const pinInput = document.getElementById('adminPin');
     const loginForm = document.getElementById('adminLoginForm');
@@ -146,8 +149,8 @@
 
       try {
         const [ordersRes, statsRes] = await Promise.all([
-          fetch('/api/admin/orders', { headers: { 'X-Admin-Pin': pin } }),
-          fetch('/api/admin/stats', { headers: { 'X-Admin-Pin': pin } }),
+          fetch(apiUrl('/api/admin/orders'), { headers: { 'X-Admin-Pin': pin } }),
+          fetch(apiUrl('/api/admin/stats'), { headers: { 'X-Admin-Pin': pin } }),
         ]);
         const ordersData = await ordersRes.json();
         const statsData = await statsRes.json();
@@ -196,8 +199,8 @@
           ? o.selected_grades.join(' + ')
           : (o.notebook_grade || '');
         const receiptCell = o.receipt_path
-          ? `<button type="button" class="thumb-btn" onclick="openReceipt('${o.receipt_path}', '${o.order_code}')">
-               <img src="${o.receipt_path}" class="receipt-thumb" alt="إيصال ${o.order_code}">
+          ? `<button type="button" class="thumb-btn" onclick="openReceipt('${apiUrl(o.receipt_path)}', '${o.order_code}')">
+               <img src="${apiUrl(o.receipt_path)}" class="receipt-thumb" alt="إيصال ${o.order_code}">
              </button>
              <div>${ai.notes || ''}</div>`
           : 'لم يرفع إيصال';
@@ -205,7 +208,7 @@
         const actions = o.status === 'approved'
           ? `<div style="display:flex;flex-direction:column;gap:6px;">` +
               (o.download_links || []).map((dl) =>
-                `<a class="btn btn-secondary" href="${dl.url}">${dl.grade} PDF</a>`
+                `<a class="btn btn-secondary" href="${apiUrl(dl.url)}">${dl.grade} PDF</a>`
               ).join('') +
             `</div>`
           : `<div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -259,7 +262,7 @@
         : `جاري رفض الطلب ${code}...`;
 
       try {
-        const res = await fetch(`/api/admin/orders/${code}/${action}`, {
+        const res = await fetch(apiUrl(`/api/admin/orders/${code}/${action}`), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -295,7 +298,7 @@
       statusBox.className = 'status-banner';
       statusBox.textContent = 'جاري إرسال رسالة اختبار إلى تيليجرام...';
       try {
-        const res = await fetch('/api/admin/test-telegram', {
+        const res = await fetch(apiUrl('/api/admin/test-telegram'), {
           method: 'POST',
           headers: { 'X-Admin-Pin': pinInput.value.trim() },
         });
