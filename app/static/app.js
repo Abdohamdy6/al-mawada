@@ -97,7 +97,6 @@
     finalOrderCode: document.getElementById('finalOrderCode'),
     refreshOrderBtn: document.getElementById('refreshOrderBtn'),
     checkoutStatus: document.getElementById('checkoutStatus'),
-    aiResultBox: document.getElementById('aiResultBox'),
     downloadArea: document.getElementById('downloadArea'),
     downloadLinksList: document.getElementById('downloadLinksList'),
     downloadMeta: document.getElementById('downloadMeta'),
@@ -535,7 +534,6 @@
       if (els.step3AmountHighlight) els.step3AmountHighlight.textContent = `${data.order.amount} ج.م`;
       els.finalOrderCode.textContent = data.order.order_code;
       els.uploadReceiptBtn.disabled = false;
-      els.aiResultBox.classList.add('hidden-block');
       els.downloadArea.classList.add('hidden-block');
       els.step3Status.className = 'status-banner is-success';
       els.step3Status.textContent = `تم إنشاء طلبك (${data.order.order_code}) بمبلغ ${data.order.amount} ج.م. حوّل المبلغ ثم ارفع صورة الإيصال.`;
@@ -560,7 +558,7 @@
 
     els.uploadReceiptBtn.disabled = true;
     els.step3Status.className = 'status-banner';
-    els.step3Status.textContent = 'جاري رفع الإيصال وفحصه...';
+    els.step3Status.textContent = 'جاري رفع الإيصال...';
 
     try {
       const fd = new FormData();
@@ -573,22 +571,11 @@
       if (!res.ok) throw new Error(data.detail || 'فشل رفع الإيصال');
 
       state.currentOrder = data.order;
-      const ai = data.ai_result || {};
       els.finalOrderCode.textContent = data.order.order_code;
-      els.aiResultBox.classList.remove('hidden-block');
-      els.aiResultBox.className = `status-banner ${ai.accepted_by_ai ? 'is-success' : 'is-error'}`;
-      els.aiResultBox.textContent = `نتيجة الفحص المبدئي: ${ai.notes || ''} (رقم المرجع: ${ai.reference_number || 'غير متاح'})`;
-
-      if (data.order.status === 'awaiting_admin') {
-        els.checkoutStatus.className = 'status-banner is-success';
-        els.checkoutStatus.textContent = 'تم استلام الإيصال بنجاح، وبمجرد تأكيد التحويل سيبدأ تجهيز ملفات PDF تلقائياً هنا (كما يمكننا إرسال الرابط لك على واتساب).';
-        goToStep(4);
-        startPolling(data.order.order_code);
-      } else {
-        els.step3Status.className = 'status-banner is-error';
-        els.step3Status.textContent = ai.notes || 'لم يتم قبول الإيصال. يرجى التأكد من الصورة والمحاولة مرة أخرى.';
-        els.uploadReceiptBtn.disabled = false;
-      }
+      els.checkoutStatus.className = 'status-banner is-success';
+      els.checkoutStatus.textContent = 'تم استلام إيصال التحويل بنجاح، وجاري مراجعته وتأكيده الآن. ستظهر روابط تحميل المذكرات هنا تلقائياً فور التأكيد.';
+      goToStep(4);
+      startPolling(data.order.order_code);
     } catch (err) {
       els.step3Status.className = 'status-banner is-error';
       els.step3Status.textContent = err.message;
@@ -671,7 +658,6 @@
     if (els.receiptDropzone) els.receiptDropzone.classList.remove('has-file');
     if (els.receiptDropTitle) els.receiptDropTitle.textContent = 'اضغط هنا لاختيار صورة إيصال التحويل من المعرض';
     els.receiptPreviewBox.classList.add('hidden-block');
-    els.aiResultBox.classList.add('hidden-block');
     els.downloadArea.classList.add('hidden-block');
     els.sumOrderCode.textContent = 'بانتظار إنشاء الطلب';
     els.uploadReceiptBtn.disabled = true;

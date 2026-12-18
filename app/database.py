@@ -78,6 +78,13 @@ def init_db() -> None:
                 created_at TEXT NOT NULL,
                 FOREIGN KEY(order_id) REFERENCES orders(id)
             );
+
+            CREATE TABLE IF NOT EXISTS used_receipt_hashes (
+                sha256 TEXT PRIMARY KEY,
+                dhash TEXT NOT NULL,
+                order_code TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """
         )
 
@@ -371,6 +378,84 @@ def save_receipt_and_ai(
                     VALUES (?, ?, ?)
                     """,
                     (instapay_ref.strip(), row["id"], now),
+                )
+    return get_order_by_code(order_code)
+
+
+def find_duplicate_receipt_hash(
+    sha256: str,
+    dhash: str,
+    max_hamming: int = 4,
+) -> str | None:
+    """Return existing order_code if this receipt image (exact or perceptually similar) was already uploaded."""
+    with get_conn() as conn:
+        exact = conn.execute(
+            "SELECT order_code FROM used_receipt_hashes WHERE sha256 = ?",
+            (sha256,),
+        ).fetchone()
+        if exact:
+            return str(exact["order_code"])
+
+        target_int = int(dhash, 16)
+        rows = conn.execute(
+            "SELECT dhash, order_code FROM used_receipt_hashes"
+        ).fetchall()
+        for row in rows:
+            try:
+                dist = (int(row["dhash"], 16) ^ target_int).bit_count()
+            except ValueError:
+                continue
+            if dist <= max_hamming:
+                return str(row["order_code"])
+    return None
+
+
+def register_receipt_hash(sha256: str, dhash: str, order_code: str) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO used_receipt_hashes (sha256, dhash, order_code, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (sha256, dhash, order_code, _now_iso()),
+        )
+
+
+def update_order_ai_result(
+    order_code: str,
+    ai_result: dict[str, Any],
+    instapay_ref: str | None = None,
+) -> dict[str, Any] | None:
+    """Persist background AI verification metadata without altering the order's workflow status."""
+    now = _now_iso()
+    clean_ref = instapay_ref.strip() if isinstance(instapay_ref, str) and instapay_ref.strip() else None
+    with get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE orders
+            SET ai_result_json = ?,
+                instapay_ref = COALESCE(?, instapay_ref),
+                updated_at = ?
+            WHERE order_code = ?
+            """,
+            (
+                json.dumps(ai_result, ensure_ascii=False),
+                clean_ref,
+                now,
+                order_code,
+            ),
+        )
+        if clean_ref and ai_result.get("accepted_by_ai"):
+            row = conn.execute(
+                "SELECT id, status FROM orders WHERE order_code = ?", (order_code,)
+            ).fetchone()
+            if row and row["status"] != "rejected":
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO used_references (instapay_ref, order_id, created_at)
+                    VALUES (?, ?, ?)
+                    """,
+                    (clean_ref, row["id"], now),
                 )
     return get_order_by_code(order_code)
 

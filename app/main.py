@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import io
 import logging
 import re
 import secrets
@@ -11,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
+
+from PIL import Image, ImageOps
 
 from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -370,6 +374,64 @@ async def create_order(req: OrderCreateRequest):
     }
 
 
+def _compute_image_hashes(raw_bytes: bytes) -> tuple[str, str]:
+    """Compute exact SHA-256 and 64-bit perceptual difference hash (dHash) of a receipt image."""
+    sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    with Image.open(io.BytesIO(raw_bytes)) as img:
+        gray = ImageOps.exif_transpose(img).convert("L").resize((9, 8), Image.Resampling.LANCZOS)
+        pixels = gray.tobytes()
+    bits = 0
+    for y in range(8):
+        row_start = y * 9
+        for x in range(8):
+            if pixels[row_start + x] > pixels[row_start + x + 1]:
+                bits |= 1 << (y * 8 + x)
+    return sha256, f"{bits:016x}"
+
+
+async def _verify_and_notify_receipt_bg(
+    order_code: str,
+    receipt_path: Path,
+    expected_amount: int,
+    order_id: int,
+) -> None:
+    """Run Gemini AI check in the background and always notify admin on Telegram."""
+    try:
+        ai_result = await ai_verifier.verify_instapay_receipt(
+            image_path=receipt_path,
+            expected_amount=expected_amount,
+            order_id=order_id,
+        )
+    except Exception as exc:
+        logger.warning("Background AI verification failed for %s: %s", order_code, exc)
+        ai_result = {
+            "accepted_by_ai": False,
+            "amount": None,
+            "reference_number": None,
+            "notes": f"تعذر الفحص التلقائي حالياً ({exc}) — يرجى مراجعة صورة الإيصال يدوياً.",
+        }
+
+    try:
+        database.update_order_ai_result(
+            order_code=order_code,
+            ai_result=ai_result,
+            instapay_ref=ai_result.get("reference_number"),
+        )
+    except Exception:
+        logger.exception("Failed saving background AI result for %s", order_code)
+
+    latest_order = database.get_order_by_code(order_code)
+    if latest_order:
+        try:
+            await telegram_bot.send_order_notification(
+                order=latest_order,
+                receipt_path=receipt_path,
+                ai_result=ai_result,
+            )
+        except Exception:
+            logger.exception("Failed sending Telegram notification for %s", order_code)
+
+
 @app.post("/api/orders/{order_code}/receipt")
 async def upload_receipt(order_code: str, receipt: UploadFile = File(...)):
     order = database.get_order_by_code(order_code)
@@ -380,42 +442,50 @@ async def upload_receipt(order_code: str, receipt: UploadFile = File(...)):
     if ext not in (".jpg", ".jpeg", ".png", ".webp"):
         raise HTTPException(status_code=400, detail="يرجى رفع صورة بصيغة JPG أو PNG أو WebP")
 
+    raw_bytes = await receipt.read()
+    if not raw_bytes or len(raw_bytes) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="حجم الصورة غير صالح (الحد الأقصى 15 ميجابايت)")
+
+    try:
+        sha256, dhash = _compute_image_hashes(raw_bytes)
+    except Exception:
+        raise HTTPException(status_code=400, detail="الملف المرفوع ليس صورة صالحة")
+
+    dup_order = database.find_duplicate_receipt_hash(sha256, dhash)
+    if dup_order:
+        raise HTTPException(
+            status_code=409,
+            detail="تم رفع نفس صورة الإيصال من قبل ولا يمكن استخدامها مرة أخرى. يرجى رفع صورة إيصال تحويل جديد.",
+        )
+
     dest = RECEIPTS_DIR / f"{order_code}_{uuid.uuid4().hex[:6]}{ext}"
-    with dest.open("wb") as f:
-        shutil.copyfileobj(receipt.file, f)
+    dest.write_bytes(raw_bytes)
 
-    ai_result = await ai_verifier.verify_instapay_receipt(
-        image_path=dest,
-        expected_amount=order["amount"],
-        order_id=order["id"],
-    )
-
-    accepted = bool(ai_result.get("accepted_by_ai"))
-    new_status = "awaiting_admin" if accepted else "rejected"
-    note = ai_result.get("notes") or ""
-    ref = ai_result.get("reference_number")
+    database.register_receipt_hash(sha256, dhash, order_code)
 
     updated = database.save_receipt_and_ai(
         order_code=order_code,
         receipt_path=f"/media/receipts/{dest.name}",
-        ai_result=ai_result,
-        new_status=new_status,
-        instapay_ref=ref,
-        admin_note=None if accepted else note,
+        ai_result={"status": "pending", "notes": "جاري الفحص التلقائي في الخلفية..."},
+        new_status="awaiting_admin",
+        instapay_ref=None,
+        admin_note=None,
     )
 
-    telegram_sent = False
-    if accepted:
-        telegram_sent = await telegram_bot.send_order_notification(
-            order=updated or order,
+    task = asyncio.create_task(
+        _verify_and_notify_receipt_bg(
+            order_code=order_code,
             receipt_path=dest,
-            ai_result=ai_result,
+            expected_amount=order["amount"],
+            order_id=order["id"],
         )
+    )
+    _BG_TASKS.add(task)
+    task.add_done_callback(_BG_TASKS.discard)
 
     return {
         "order": updated,
-        "ai_result": ai_result,
-        "telegram_sent": telegram_sent,
+        "received": True,
     }
 
 

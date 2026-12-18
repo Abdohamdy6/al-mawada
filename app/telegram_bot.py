@@ -96,6 +96,10 @@ async def send_order_notification(
 
     order_code = order["order_code"]
     grades = " + ".join(order.get("selected_grades") or [order.get("notebook_grade", "")])
+    ai_verdict = "مقبول مبدئياً" if ai_result.get("accepted_by_ai") else "يحتاج مراجعة يدوية"
+    amount_read = ai_result.get("amount")
+    amount_text = str(amount_read) if amount_read is not None else "غير مقروء"
+    notes_text = str(ai_result.get("notes") or "")[:300]
     caption = (
         f"طلب جديد — سلسلة المودة\n"
         f"كود الطلب: {order_code}\n"
@@ -105,9 +109,10 @@ async def send_order_notification(
         f"الهاتف: {order['phone']}\n"
         f"المبلغ المطلوب: {order['amount']} ج.م\n"
         f"--- فحص AI ---\n"
-        f"المبلغ المقروء: {ai_result.get('amount')}\n"
+        f"حالة الفحص (AI): {ai_verdict}\n"
+        f"المبلغ المقروء: {amount_text}\n"
         f"رقم المرجع: {ai_result.get('reference_number') or 'غير متاح'}\n"
-        f"ملاحظة: {ai_result.get('notes', '')}"
+        f"ملاحظة: {notes_text}"
     )
 
     reply_markup = {
