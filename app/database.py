@@ -1,0 +1,489 @@
+from __future__ import annotations
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from app.config import settings
+
+DB_PATH = Path(__file__).resolve().parent / "data" / "almawadda.db"
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+@contextmanager
+def get_conn():
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    with get_conn() as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS notebooks (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                grade TEXT NOT NULL,
+                term TEXT NOT NULL,
+                pages_count INTEGER NOT NULL,
+                price INTEGER NOT NULL,
+                description TEXT NOT NULL,
+                highlights_json TEXT NOT NULL,
+                cover_url TEXT NOT NULL,
+                inner_url TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_code TEXT UNIQUE NOT NULL,
+                notebook_id INTEGER NOT NULL,
+                notebook_ids_json TEXT,
+                teacher_name TEXT NOT NULL,
+                series_name TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                watermark_text TEXT NOT NULL,
+                watermark_opacity REAL NOT NULL DEFAULT 0.14,
+                amount INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending_payment',
+                receipt_path TEXT,
+                ai_result_json TEXT,
+                instapay_ref TEXT,
+                admin_note TEXT,
+                download_token TEXT UNIQUE,
+                download_count INTEGER NOT NULL DEFAULT 0,
+                max_downloads INTEGER NOT NULL DEFAULT 3,
+                expires_at TEXT,
+                output_pdf_path TEXT,
+                output_files_json TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY(notebook_id) REFERENCES notebooks(id)
+            );
+
+            CREATE TABLE IF NOT EXISTS used_references (
+                instapay_ref TEXT PRIMARY KEY,
+                order_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(order_id) REFERENCES orders(id)
+            );
+            """
+        )
+
+        # Safe migration for existing DB created before multi-notebook support
+        cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(orders)").fetchall()
+        }
+        if "notebook_ids_json" not in cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN notebook_ids_json TEXT")
+        if "output_files_json" not in cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN output_files_json TEXT")
+
+        seed_rows = [
+            (
+                1,
+                "المراجعة النهائية الشاملة في اللغة العربية",
+                "الصف الأول الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                93,
+                settings.PRICE_NOTEBOOK_1,
+                "نصوص الاستماع المقررة، القراءة والنصوص النثرية والشعرية، القطع النحوية وبنك الـ 100 سؤال، و15 نموذجاً امتحانياً شاملاً مع نموذج الإجابة المدمج.",
+                json.dumps(
+                    [
+                        "93 صفحة منسقة للطباعة وجهاً وظهرًا",
+                        "بنك 100 سؤال متنوع وشامل",
+                        "15 نموذجاً امتحانياً بنموذج الإجابة",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_1_cover.jpg",
+                "/media/static/nb_1_inner.jpg",
+            ),
+            (
+                2,
+                "المراجعة النهائية الشاملة في اللغة العربية",
+                "الصف الثاني الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                133,
+                settings.PRICE_NOTEBOOK_2,
+                "نصوص الاستماع والقراءة والنص الشعري من كتاب الوزارة بفقرات مشكّلة، مع 15 سؤالاً متنوعاً على كل فقرة وبنوك نحو وإجابة شاملة.",
+                json.dumps(
+                    [
+                        "133 صفحة بتشكيل كامل للنصوص",
+                        "15 سؤالاً متنوعاً على كل فقرة",
+                        "نموذج إجابة شامل ومرتب في نهاية المذكرة",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_2_cover.jpg",
+                "/media/static/nb_2_inner.jpg",
+            ),
+            (
+                3,
+                "المراجعة النهائية الشاملة في اللغة العربية",
+                "الصف الثالث الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                118,
+                settings.PRICE_NOTEBOOK_3,
+                "تغطية الوحدات الثلاث كاملة، 300 سؤال اختياري، 15 اختبار وحدة، قسم النحو والإملاء الشامل، و10 نماذج نهائية بنظام البوكلت.",
+                json.dumps(
+                    [
+                        "118 صفحة وفق مواصفات الشهادة الإعدادية",
+                        "300 سؤال اختياري و15 اختبار وحدة",
+                        "10 نماذج نهائية بنظام البوكلت",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_3_cover.jpg",
+                "/media/static/nb_3_inner.jpg",
+            ),
+        ]
+
+        for row in seed_rows:
+            conn.execute(
+                """
+                INSERT INTO notebooks (
+                    id, title, grade, term, pages_count, price,
+                    description, highlights_json, cover_url, inner_url
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    title = excluded.title,
+                    grade = excluded.grade,
+                    term = excluded.term,
+                    pages_count = excluded.pages_count,
+                    price = excluded.price,
+                    description = excluded.description,
+                    highlights_json = excluded.highlights_json,
+                    cover_url = excluded.cover_url,
+                    inner_url = excluded.inner_url
+                """,
+                row,
+            )
+
+
+def list_notebooks() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM notebooks ORDER BY id ASC").fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["highlights"] = json.loads(d.pop("highlights_json"))
+            out.append(d)
+        return out
+
+
+def get_admin_stats() -> dict[str, Any]:
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total_orders,
+                SUM(CASE WHEN status = 'awaiting_admin' THEN 1 ELSE 0 END) AS awaiting_admin,
+                SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved_orders,
+                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_orders,
+                SUM(CASE WHEN status = 'pending_payment' THEN 1 ELSE 0 END) AS pending_payment,
+                COALESCE(SUM(CASE WHEN status = 'approved' THEN amount ELSE 0 END), 0) AS approved_revenue
+            FROM orders
+            """
+        ).fetchone()
+        return {
+            "total_orders": int(row["total_orders"] or 0),
+            "awaiting_admin": int(row["awaiting_admin"] or 0),
+            "approved_orders": int(row["approved_orders"] or 0),
+            "rejected_orders": int(row["rejected_orders"] or 0),
+            "pending_payment": int(row["pending_payment"] or 0),
+            "approved_revenue": int(row["approved_revenue"] or 0),
+        }
+
+
+def get_notebook(notebook_id: int) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        r = conn.execute("SELECT * FROM notebooks WHERE id = ?", (notebook_id,)).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["highlights"] = json.loads(d.pop("highlights_json"))
+        return d
+
+
+def calculate_order_amount(notebook_ids: list[int]) -> int:
+    unique_ids = sorted(set(notebook_ids))
+    if not unique_ids:
+        raise ValueError("يجب اختيار مذكرة واحدة على الأقل")
+    all_nbs = {nb["id"]: nb for nb in list_notebooks()}
+    for nid in unique_ids:
+        if nid not in all_nbs:
+            raise ValueError(f"المذكرة رقم {nid} غير موجودة")
+    if len(unique_ids) == 3:
+        return settings.BUNDLE_3_PRICE
+    return sum(int(all_nbs[nid]["price"]) for nid in unique_ids)
+
+
+def _hydrate_order(row: sqlite3.Row) -> dict[str, Any]:
+    d = dict(row)
+    d["ai_result"] = json.loads(d["ai_result_json"]) if d.get("ai_result_json") else None
+    if d.get("notebook_ids_json"):
+        d["notebook_ids"] = json.loads(d["notebook_ids_json"])
+    else:
+        d["notebook_ids"] = [d["notebook_id"]]
+    if d.get("output_files_json"):
+        d["output_files"] = json.loads(d["output_files_json"])
+    elif d.get("output_pdf_path"):
+        d["output_files"] = {str(d["notebook_id"]): d["output_pdf_path"]}
+    else:
+        d["output_files"] = {}
+    return d
+
+
+def create_order(
+    order_code: str,
+    notebook_ids: list[int],
+    teacher_name: str,
+    series_name: str,
+    phone: str,
+    watermark_text: str,
+    watermark_opacity: float,
+    amount: int,
+) -> dict[str, Any]:
+    clean_ids = sorted(set(notebook_ids))
+    primary_id = clean_ids[0]
+    now = _now_iso()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO orders (
+                order_code, notebook_id, notebook_ids_json, teacher_name, series_name, phone,
+                watermark_text, watermark_opacity, amount, status,
+                max_downloads, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?, ?)
+            """,
+            (
+                order_code,
+                primary_id,
+                json.dumps(clean_ids),
+                teacher_name,
+                series_name,
+                phone,
+                watermark_text,
+                watermark_opacity,
+                amount,
+                settings.MAX_DOWNLOADS,
+                now,
+                now,
+            ),
+        )
+    return get_order_by_code(order_code)  # type: ignore[return-value]
+
+
+def get_order_by_code(order_code: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        r = conn.execute(
+            """
+            SELECT o.*, n.grade AS notebook_grade, n.title AS notebook_title, n.pages_count AS notebook_pages
+            FROM orders o
+            JOIN notebooks n ON n.id = o.notebook_id
+            WHERE o.order_code = ?
+            """,
+            (order_code,),
+        ).fetchone()
+        if not r:
+            return None
+        d = _hydrate_order(r)
+        all_nbs = {nb["id"]: nb for nb in list_notebooks()}
+        d["selected_grades"] = [
+            all_nbs[nid]["grade"] for nid in d["notebook_ids"] if nid in all_nbs
+        ]
+        return d
+
+
+def get_order_by_token(token: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        r = conn.execute(
+            "SELECT * FROM orders WHERE download_token = ?", (token,)
+        ).fetchone()
+        return _hydrate_order(r) if r else None
+
+
+def is_reference_used(instapay_ref: str, exclude_order_id: int | None = None) -> bool:
+    ref = instapay_ref.strip()
+    if not ref:
+        return False
+    with get_conn() as conn:
+        r = conn.execute(
+            "SELECT order_id FROM used_references WHERE instapay_ref = ?", (ref,)
+        ).fetchone()
+        if not r:
+            return False
+        if exclude_order_id is not None and r["order_id"] == exclude_order_id:
+            return False
+        return True
+
+
+def save_receipt_and_ai(
+    order_code: str,
+    receipt_path: str,
+    ai_result: dict[str, Any],
+    new_status: str,
+    instapay_ref: str | None = None,
+    admin_note: str | None = None,
+) -> dict[str, Any] | None:
+    now = _now_iso()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE orders
+            SET receipt_path = ?, ai_result_json = ?, status = ?,
+                instapay_ref = COALESCE(?, instapay_ref),
+                admin_note = COALESCE(?, admin_note),
+                updated_at = ?
+            WHERE order_code = ?
+            """,
+            (
+                receipt_path,
+                json.dumps(ai_result, ensure_ascii=False),
+                new_status,
+                instapay_ref,
+                admin_note,
+                now,
+                order_code,
+            ),
+        )
+        if instapay_ref and new_status == "awaiting_admin":
+            row = conn.execute(
+                "SELECT id FROM orders WHERE order_code = ?", (order_code,)
+            ).fetchone()
+            if row:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO used_references (instapay_ref, order_id, created_at)
+                    VALUES (?, ?, ?)
+                    """,
+                    (instapay_ref.strip(), row["id"], now),
+                )
+    return get_order_by_code(order_code)
+
+
+def approve_order(
+    order_code: str,
+    download_token: str,
+    output_files: dict[int, str],
+    admin_note: str = "تمت الموافقة وإصدار المذكرات",
+) -> dict[str, Any] | None:
+    now = datetime.now(timezone.utc)
+    expires = (now + timedelta(hours=settings.DOWNLOAD_TTL_HOURS)).isoformat()
+    first_path = next(iter(output_files.values()), "")
+    str_map = {str(k): v for k, v in output_files.items()}
+    with get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE orders
+            SET status = 'approved',
+                download_token = ?,
+                output_pdf_path = ?,
+                output_files_json = ?,
+                expires_at = ?,
+                admin_note = ?,
+                updated_at = ?
+            WHERE order_code = ?
+            """,
+            (
+                download_token,
+                first_path,
+                json.dumps(str_map, ensure_ascii=False),
+                expires,
+                admin_note,
+                now.isoformat(),
+                order_code,
+            ),
+        )
+    return get_order_by_code(order_code)
+
+
+def reject_order(order_code: str, reason: str = "لم يتم تأكيد التحويل") -> dict[str, Any] | None:
+    now = _now_iso()
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT id, instapay_ref FROM orders WHERE order_code = ?", (order_code,)
+        ).fetchone()
+        if row and row["instapay_ref"]:
+            conn.execute(
+                "DELETE FROM used_references WHERE order_id = ?", (row["id"],)
+            )
+        conn.execute(
+            """
+            UPDATE orders
+            SET status = 'rejected',
+                admin_note = ?,
+                updated_at = ?
+            WHERE order_code = ?
+            """,
+            (reason, now, order_code),
+        )
+    return get_order_by_code(order_code)
+
+
+def increment_download_count(order_code: str) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE orders SET download_count = download_count + 1, updated_at = ? WHERE order_code = ?",
+            (_now_iso(), order_code),
+        )
+
+
+def list_orders(limit: int = 50) -> list[dict[str, Any]]:
+    all_nbs = {nb["id"]: nb for nb in list_notebooks()}
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT o.*, n.grade AS notebook_grade, n.title AS notebook_title
+            FROM orders o
+            JOIN notebooks n ON n.id = o.notebook_id
+            ORDER BY o.id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = _hydrate_order(r)
+            d["selected_grades"] = [
+                all_nbs[nid]["grade"] for nid in d["notebook_ids"] if nid in all_nbs
+            ]
+            out.append(d)
+        return out
+
+
+def get_admin_stats() -> dict[str, Any]:
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total_orders,
+                SUM(CASE WHEN status = 'awaiting_admin' THEN 1 ELSE 0 END) AS awaiting_admin,
+                SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved_orders,
+                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_orders,
+                SUM(CASE WHEN status = 'pending_payment' THEN 1 ELSE 0 END) AS pending_payment,
+                COALESCE(SUM(CASE WHEN status = 'approved' THEN amount ELSE 0 END), 0) AS approved_revenue
+            FROM orders
+            """
+        ).fetchone()
+        return {
+            "total_orders": int(row["total_orders"] or 0),
+            "awaiting_admin": int(row["awaiting_admin"] or 0),
+            "approved_orders": int(row["approved_orders"] or 0),
+            "rejected_orders": int(row["rejected_orders"] or 0),
+            "pending_payment": int(row["pending_payment"] or 0),
+            "approved_revenue": int(row["approved_revenue"] or 0),
+        }

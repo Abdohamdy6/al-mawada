@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: almawadda-notebooks
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/config
+    envVars:
+      - key: DEMO_MODE
+        value: "false"
+      - key: INSTAPAY_HANDLE
+        value: hamdymariam@instapay
+      - key: INSTAPAY_PHONE
+        value: "01090301110"
+      - key: INSTAPAY_URL
+        value: https://ipn.eg/S/hamdymariam/instapay/5yi6Hv
+      - key: VODAFONE_CASH_PHONE
+        value: "01090301110"
+      - key: VODAFONE_CASH_URL
+        value: http://vf.eg/vfcash?id=mt&qrId=zanUWx
+      - key: PRICE_NOTEBOOK_1
+        value: "100"
+      - key: PRICE_NOTEBOOK_2
+        value: "100"
+      - key: PRICE_NOTEBOOK_3
+        value: "100"
+      - key: BUNDLE_3_PRICE
+        value: "280"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ADMIN_CHAT_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADMIN_PIN
+        sync: false

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سلسلة المودة: مذكرات اللغة العربية المخصصة</title>
+  <meta name="description" content="اختر مذكرة واحدة أو الثلاث مذكرات معاً بـ 280 جنيهاً، تصفح 7 صفحات مجانية، وضع اسمك ورقمك وعلامتك المائية بسهولة.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="#top" class="wordmark">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/>
+          <path d="M8 7h8M8 11h6"/>
+        </svg>
+        <span>سلسلة المودة</span>
+      </a>
+      <nav class="nav-links" aria-label="التنقل الرئيسي">
+        <a href="#catalog" class="nav-link is-current-step" data-step-link="catalog">1. اختر المذكرات</a>
+        <a href="#customizer" class="nav-link" data-step-link="customizer">2. اكتب اسمك وعاين</a>
+        <a href="#checkout" class="nav-link" data-step-link="checkout">3. ادفع واستلم</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>مذكرات اللغة العربية مطبوعة باسمك وعلامتك المائية في دقائق</h1>
+          <p class="hero-lede">
+            تصفح أحسن 7 صفحات مجانية من كل مذكرة أولاً، ثم اكتب اسمك ورقمك وشاهد نسختك قبل التحويل عبر إنستاباي أو فودافون كاش.
+          </p>
+          <div class="hero-actions">
+            <a href="#catalog" class="btn btn-primary">اختر المذكرات وتصفح المعاينة المجانية</a>
+            <a href="#customizer" class="btn btn-secondary">جرّب التخصيص باسمك</a>
+          </div>
+        </div>
+
+        <div class="hero-signature">
+          <figure class="signature-cover">
+            <img src="/media/static/nb_1_demo_1.jpg" alt="نموذج غلاف مذكرة سلسلة المودة للصف الأول الإعدادي" fetchpriority="high">
+            <figcaption class="signature-overlay-top" id="heroPreviewSeries">سلسلة المودة</figcaption>
+            <div class="signature-overlay-bottom" aria-hidden="true">
+              <span id="heroPreviewTeacher">إعداد أستاذ / حمدي مريم</span>
+              <span class="signature-phone" id="heroPreviewPhone">01090301110</span>
+            </div>
+          </figure>
+          <div class="signature-quick-input">
+            <label for="heroQuickTeacher" class="hidden-block">جرّب اسمك على الغلاف</label>
+            <input id="heroQuickTeacher" type="text" class="field-control" placeholder="اكتب اسمك هنا لتجربته على الغلاف فوراً" maxlength="60">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="catalog" class="section-band section-band-tinted">
+      <div class="container">
+        <div class="section-head">
+          <h2>الخطوة 1: اختر المذكرات وتصفح الصفحات المجانية</h2>
+          <p>سعر المذكرة الواحدة 100 ج.م، وعند اختيار الثلاث مذكرات معاً يصبح الإجمالي 280 ج.م بدلاً من 300 ج.م.</p>
+        </div>
+
+        <div class="special-offer-strip">
+          <div class="special-offer-inner">
+            <div class="special-offer-text">
+              <span>عرض خاص: اشترِ الـ 3 مذكرات معاً بـ 280 ج.م</span>
+              <span class="offer-old-price">بدلاً من 300 ج.م</span>
+            </div>
+            <button type="button" id="topAddBundleBtn" class="btn btn-secondary">+ إضافة الثلاث مذكرات معاً</button>
+          </div>
+          <div class="bundle-status-row">
+            <strong id="bundleSummaryTitle">المختار حالياً: الصف الأول الإعدادي (100 ج.م)</strong>
+            <span class="bundle-sub" id="bundleSummarySub">يمكنك اختيار مذكرة واحدة أو أكثر، أو إضافة الثلاث معاً لتوفير 20 ج.م.</span>
+            <button type="button" id="goToCustomizeBtn" class="btn btn-primary">المتابعة لكتابة اسمك</button>
+          </div>
+        </div>
+
+        <div id="catalogGrid" class="catalog-grid"></div>
+      </div>
+    </section>
+
+    <section id="customizer" class="section-band">
+      <div class="container">
+        <div class="section-head">
+          <h2>الخطوة 2: اكتب بياناتك وشاهد 7 صفحات مجانية باسمك</h2>
+          <p>تظهر الآن 7 صفحات مجانية من المذكرة المختارة، ويمكنك توليدها باسمك ورقمك بضغطة واحدة.</p>
+        </div>
+
+        <div class="studio-grid">
+          <form id="customizerForm" class="form-panel">
+            <div class="field-group">
+              <label for="notebookSelect">المذكرة المعروضة في المعاينة</label>
+              <select id="notebookSelect" name="notebook_id" class="field-control" required></select>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="teacherName">اسم الأستاذ على الغلاف والصفحات</label>
+                <input id="teacherName" name="teacher_name" type="text" class="field-control" value="" placeholder="مثال: أستاذ / حمدي مريم" required minlength="2" maxlength="80">
+              </div>
+              <div class="field-group">
+                <label for="seriesName">اسم السلسلة أو المذكرة</label>
+                <input id="seriesName" name="series_name" type="text" class="field-control" value="" placeholder="مثال: سلسلة المودة" required minlength="2" maxlength="80">
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="phoneInput">رقم الهاتف للتواصل</label>
+                <input id="phoneInput" name="phone" type="tel" class="field-control" value="" placeholder="مثال: 01090301110" required minlength="6" maxlength="30">
+              </div>
+              <div class="field-group">
+                <label for="opacitySelect">وضوح العلامة المائية</label>
+                <select id="opacitySelect" name="watermark_opacity" class="field-control">
+                  <option value="0.08">خفيفة للطباعة المريحة</option>
+                  <option value="0.14" selected>متوسطة واضحة</option>
+                  <option value="0.22">قوية للحماية</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="watermarkText">نص العلامة المائية المائلة في الخلفية</label>
+              <input id="watermarkText" name="watermark_text" type="text" class="field-control" value="" placeholder="تُكتب تلقائياً بعد إدخال بياناتك ويمكنك تعديلها" maxlength="120">
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="previewBtn" class="btn btn-secondary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <span>معاينة مجانية ببياناتك</span>
+              </button>
+              <button type="button" id="proceedOrderBtn" class="btn btn-primary">تأكيد الطلب والانتقال للدفع</button>
+            </div>
+
+            <div id="customizerStatus" class="status-banner" role="status" aria-live="polite">
+              تصفح الصفحات المجانية في العارض، أو اضغط «معاينة مجانية ببياناتك» لتحديثها باسمك.
+            </div>
+          </form>
+
+          <div class="viewer-panel">
+            <div class="viewer-toolbar">
+              <div>
+                <strong id="viewerPageTitle">معاينة مجانية (7 صفحات مختارة)</strong>
+                <div class="pages-figure" id="viewerPageLabel">الغلاف الخارجي</div>
+              </div>
+              <div class="viewer-nav">
+                <button type="button" id="prevPageBtn" class="btn btn-secondary" disabled>السابق</button>
+                <span id="viewerPageCounter" class="pages-figure">1 / 7</span>
+                <button type="button" id="nextPageBtn" class="btn btn-secondary">التالي</button>
+              </div>
+            </div>
+            <div class="viewer-stage">
+              <button type="button" id="zoomStageBtn" class="viewer-stage-btn" aria-label="تكبير الصفحة بملء الشاشة">
+                <img id="viewerMainImg" src="/media/static/nb_1_demo_1.jpg" alt="معاينة صفحة المذكرة">
+              </button>
+            </div>
+            <div id="viewerThumbs" class="viewer-thumbs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="checkout" class="section-band section-band-tinted">
+      <div class="container">
+        <div class="section-head">
+          <h2>الخطوة 3: الدفع المباشر ورفع الإيصال</h2>
+          <p>اختر الدفع عبر إنستاباي أو فودافون كاش بالرابط المباشر، ثم ارفع صورة الإيصال من جهازك (بياناتك محفوظة تلقائياً لو خرجت لإحضار الإيصال).</p>
+        </div>
+
+        <div class="payment-methods-grid">
+          <div class="payment-method-panel">
+            <div class="payment-brand-head">
+              <svg class="payment-logo-instapay" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="28" height="28" rx="7" stroke="currentColor" stroke-width="2.2"/>
+                <path d="M10 21V11h5.5a3.5 3.5 0 0 1 0 7H10m8-7l4 10m0-10l-4 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div>
+                <div class="payment-brand-name">إنستاباي (InstaPay)</div>
+                <div class="pages-figure">تحويل فوري بدون رسوم</div>
+              </div>
+            </div>
+            <div class="payment-handle-line" id="instapayHandle">hamdymariam@instapay</div>
+            <div class="payment-btn-pair">
+              <a id="instapayDirectLink" href="https://ipn.eg/S/hamdymariam/instapay/5yi6Hv" target="_blank" rel="noopener noreferrer" class="btn btn-primary">اضغط هنا للدفع بإنستاباي</a>
+              <button type="button" class="btn btn-secondary copy-btn" data-copy-target="instapayHandle">نسخ العنوان</button>
+            </div>
+          </div>
+
+          <div class="payment-method-panel">
+            <div class="payment-brand-head">
+              <svg class="payment-logo-vodafone" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2.2"/>
+                <path d="M17.8 9.2c-3.5.7-5.8 3.6-5.8 7.1 0 3.2 2.2 5.5 5.1 5.5 2.4 0 4.3-1.7 4.3-4.1 0-2.2-1.7-3.8-3.9-3.8-.9 0-1.6.2-2.2.7.2-2.2 1.3-3.9 2.5-5.4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+              <div>
+                <div class="payment-brand-name">فودافون كاش (Vodafone Cash)</div>
+                <div class="pages-figure">تحويل مباشر من محفظة الهاتف</div>
+              </div>
+            </div>
+            <div class="payment-handle-line" id="vodafonePhone">01090301110</div>
+            <div class="payment-btn-pair">
+              <a id="vodafoneDirectLink" href="http://vf.eg/vfcash?id=mt&qrId=zanUWx" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">اضغط هنا للدفع بفودافون كاش</a>
+              <button type="button" class="btn btn-secondary copy-btn" data-copy-target="vodafonePhone">نسخ الرقم</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="checkout-grid">
+          <div class="form-panel">
+            <h3>ملخص الطلب المحفوظ</h3>
+            <table class="order-summary-table">
+              <tbody>
+                <tr>
+                  <th>كود الطلب</th>
+                  <td id="sumOrderCode">اضغط «تأكيد الطلب» بالأعلى</td>
+                </tr>
+                <tr>
+                  <th>المذكرات المطلوبة</th>
+                  <td id="sumNotebook">الصف الأول الإعدادي</td>
+                </tr>
+                <tr>
+                  <th>الاسم المطبوع</th>
+                  <td id="sumTeacher">لم يُكتب بعد</td>
+                </tr>
+                <tr>
+                  <th>السلسلة والهاتف</th>
+                  <td id="sumSeriesPhone">لم يُكتبا بعد</td>
+                </tr>
+                <tr>
+                  <th>اسم المستلم</th>
+                  <td id="instapayRecipient">أستاذ / حمدي مريم</td>
+                </tr>
+                <tr>
+                  <th>الإجمالي المطلوب</th>
+                  <td id="sumAmount" class="price-figure">100 ج.م</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="session-row">
+              <span>بياناتك محفوظة تلقائياً في المتصفح حتى تنتهي من الدفع.</span>
+              <button type="button" id="resetSessionBtn" class="btn btn-secondary">بدء طلب جديد</button>
+            </div>
+          </div>
+
+          <form id="receiptForm" class="form-panel">
+            <h3>رفع صورة إيصال التحويل</h3>
+            <div class="field-group">
+              <label for="receiptInput">اختر صورة الإيصال (إنستاباي أو فودافون كاش)</label>
+              <input id="receiptInput" name="receipt" type="file" accept="image/png,image/jpeg,image/webp" class="field-control" required>
+            </div>
+
+            <div id="receiptPreviewBox" class="receipt-preview-box hidden-block">
+              <img id="receiptPreviewImg" src="/media/static/nb_1_demo_1.jpg" alt="معاينة الإيصال المختار">
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="uploadReceiptBtn" class="btn btn-primary" disabled>إرسال الإيصال للفحص</button>
+              <button type="button" id="refreshOrderBtn" class="btn btn-secondary hidden-block">تحديث الحالة الآن</button>
+            </div>
+
+            <div id="checkoutStatus" class="status-banner" role="status" aria-live="polite">
+              اضغط «تأكيد الطلب والانتقال للدفع» في الخطوة السابقة لإنشاء كود طلبك.
+            </div>
+
+            <div id="aiResultBox" class="status-banner hidden-block"></div>
+
+            <div id="downloadArea" class="hidden-block">
+              <div id="downloadLinksList" class="download-list"></div>
+              <p class="pages-figure" id="downloadMeta"></p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="lightboxModal" class="lightbox-backdrop hidden-block" role="dialog" aria-modal="true" aria-label="عرض الصفحة مكبرة">
+    <div class="lightbox-bar">
+      <strong id="lightboxCaption">معاينة الصفحة</strong>
+      <button type="button" id="closeLightboxBtn" class="btn btn-secondary lightbox-close">إغلاق التكبير</button>
+    </div>
+    <img id="lightboxImg" class="lightbox-img" src="/media/static/nb_1_demo_1.jpg" alt="صفحة مكبرة">
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>سلسلة المودة لمذكرات اللغة العربية</span>
+      <div class="footer-links">
+        <a href="#catalog">المذكرات</a>
+        <a href="#customizer">التخصيص</a>
+        <a href="#checkout">الدفع والاستلام</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

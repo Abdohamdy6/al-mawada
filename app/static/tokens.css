@@ -1,0 +1,57 @@
+/* Hallmark · v2.0.0 · genre: editorial · shape: custom · hero: Stage · nav: edge-aligned · footer: mast · signature: live-cover-customizer · posture: committed */
+/* Hallmark · pre-emit critique: P5 H4 E5 S5 R4 V4 · weakest: R, stripped decorative badges and kept the catalog to real pages and live cover preview */
+
+:root {
+  /* Palette: Warm Arabic editorial paper + deep ink green + muted brass */
+  --color-paper: #FAF7F2;
+  --color-surface: #F2ECE1;
+  --color-elevated: #FDFBF7;
+  --color-ink: #1F1C18;
+  --color-muted: #5C554C;
+  --color-border: #DDD4C4;
+  --color-brand: #1B4332;
+  --color-brand-hover: #143326;
+  --color-brand-ink: #FAF7F2;
+  --color-accent: #B07D3B;
+  --color-accent-ink: #1F1C18;
+  --color-danger: #9B2226;
+  --color-danger-bg: #F9EBEA;
+  --color-success: #2D6A4F;
+  --color-success-bg: #EBF5EE;
+  --color-overlay: rgba(31, 28, 24, 0.72);
+  --color-cover-navy: #14284B;
+  --color-cover-gold: #F6D57A;
+  --color-offer-bg: #F5E9D3;
+  --color-instapay: #5B2C82;
+  --color-vodafone: #B81D24;
+
+  /* Typography */
+  --font-display: 'Amiri', 'Traditional Arabic', Georgia, serif;
+  --font-body: 'IBM Plex Sans Arabic', 'Tahoma', system-ui, sans-serif;
+
+  /* Type scale */
+  --text-hero: clamp(2.15rem, 3.8vw, 3.25rem);
+  --text-section: clamp(1.75rem, 2.8vw, 2.55rem);
+  --text-title: clamp(1.2rem, 1.5vw, 1.45rem);
+  --text-body: 1rem;
+  --text-small: 0.9rem;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --space-10: 4.5rem;
+  --space-12: 6rem;
+
+  /* Radii & layout */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --container-max: 1200px;
+  --shadow-soft: 0 12px 30px -14px rgba(31, 28, 24, 0.16);
+}

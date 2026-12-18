@@ -1,0 +1,4 @@
+# إذا استضفت الواجهة على Cloudflare Pages وأردت تمرير طلبات /api و /media لخادم الـ Backend:
+# استبدل BACKEND_URL برابط السيرفر ثم احذف .example ليصبح اسم الملف _redirects
+/api/* https://BACKEND_URL/api/:splat 200
+/media/* https://BACKEND_URL/media/:splat 200

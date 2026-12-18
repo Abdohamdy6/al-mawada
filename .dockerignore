@@ -1,0 +1,11 @@
+.git
+.env
+app/.env
+__pycache__
+*.pyc
+.venv
+app/data/almawadda.db
+app/data/receipts
+app/data/outputs
+app/data/previews
+app/data/templates

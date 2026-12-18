@@ -1,0 +1,30 @@
+# Secrets & local environment
+.env
+app/.env
+*.env.local
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Runtime database & user-generated files (never commit customer data)
+app/data/almawadda.db
+app/data/almawadda.db-journal
+app/data/receipts/
+app/data/outputs/
+app/data/previews/
+app/data/templates/
+
+# Temporary test files inside static_previews
+app/data/static_previews/orig_*.png
+app/data/static_previews/_*.png
+app/data/static_previews/_*.pdf
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

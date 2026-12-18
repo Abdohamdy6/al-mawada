@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة الإدارة: سلسلة المودة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="/" class="wordmark">سلسلة المودة</a>
+      <div class="nav-links">
+        <a href="/" class="nav-link">العودة للموقع</a>
+        <button type="button" id="logoutBtn" class="btn btn-secondary hidden-block">تسجيل الخروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="section-band">
+    <div class="container">
+      <div class="section-head">
+        <h2>لوحة إدارة الطلبات والإيصالات</h2>
+        <p>تعمل بالتوازي مع بوت تيليجرام لمراجعة التحويلات واعتماد الطلبات وإصدار المذكرات.</p>
+      </div>
+
+      <form id="adminLoginForm" class="form-panel admin-login-box">
+        <div class="field-row">
+          <div class="field-group">
+            <label for="adminPin">رمز الإدارة (ADMIN_PIN)</label>
+            <input id="adminPin" type="password" class="field-control" placeholder="أدخل الرمز (الافتراضي: 1234)" required>
+          </div>
+          <div class="field-group" style="justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary">دخول وتحديث</button>
+          </div>
+        </div>
+        <div id="adminStatus" class="status-banner" role="status">أدخل رمز الإدارة لعرض الطلبات والإحصائيات.</div>
+      </form>
+
+      <div id="adminDashboard" class="hidden-block">
+        <div class="admin-stats-grid">
+          <div class="admin-stat-card">
+            <span class="admin-stat-label">إجمالي الطلبات</span>
+            <strong class="admin-stat-value" id="statTotal">0</strong>
+          </div>
+          <div class="admin-stat-card">
+            <span class="admin-stat-label">بانتظار موافقتك</span>
+            <strong class="admin-stat-value" id="statAwaiting">0</strong>
+          </div>
+          <div class="admin-stat-card">
+            <span class="admin-stat-label">طلبات معتمدة</span>
+            <strong class="admin-stat-value" id="statApproved">0</strong>
+          </div>
+          <div class="admin-stat-card">
+            <span class="admin-stat-label">إجمالي المبيعات المعتمدة</span>
+            <strong class="admin-stat-value" id="statRevenue">0 ج.م</strong>
+          </div>
+        </div>
+
+        <div class="admin-toolbar">
+          <div class="admin-filters" id="statusFilters">
+            <button type="button" class="btn btn-secondary is-active-choice" data-filter="all">الكل</button>
+            <button type="button" class="btn btn-secondary" data-filter="awaiting_admin">بانتظار الموافقة</button>
+            <button type="button" class="btn btn-secondary" data-filter="approved">معتمدة</button>
+            <button type="button" class="btn btn-secondary" data-filter="rejected">مرفوضة</button>
+            <button type="button" class="btn btn-secondary" data-filter="pending_payment">بانتظار الإيصال</button>
+          </div>
+
+          <div class="bundle-actions">
+            <input id="searchOrdersInput" type="search" class="field-control admin-search" placeholder="بحث بالكود أو الاسم أو الهاتف">
+            <button type="button" id="testTelegramBtn" class="btn btn-secondary">اختبار إشعار تيليجرام</button>
+            <button type="button" id="refreshBtn" class="btn btn-primary">تحديث</button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>الكود والتاريخ</th>
+                <th>المذكرات والبيانات</th>
+                <th>المبلغ والمرجع</th>
+                <th>الإيصال وفحص AI</th>
+                <th>الحالة</th>
+                <th>الإجراء</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="receiptModal" class="lightbox-backdrop hidden-block" role="dialog" aria-modal="true" aria-label="عرض الإيصال مكبراً">
+    <div class="lightbox-bar">
+      <strong id="receiptModalTitle">إيصال التحويل</strong>
+      <button type="button" id="closeReceiptModal" class="btn btn-secondary lightbox-close">إغلاق</button>
+    </div>
+    <img id="receiptModalImg" class="lightbox-img" src="" alt="صورة الإيصال">
+  </div>
+
+  <script>
+    const PIN_KEY = 'almawadda_admin_pin';
+    const pinInput = document.getElementById('adminPin');
+    const loginForm = document.getElementById('adminLoginForm');
+    const dashboard = document.getElementById('adminDashboard');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const statusBox = document.getElementById('adminStatus');
+    const tbody = document.getElementById('ordersTableBody');
+    const searchInput = document.getElementById('searchOrdersInput');
+    const receiptModal = document.getElementById('receiptModal');
+    const receiptModalImg = document.getElementById('receiptModalImg');
+    const receiptModalTitle = document.getElementById('receiptModalTitle');
+
+    let allOrders = [];
+    let activeFilter = 'all';
+
+    const STATUS_LABELS = {
+      pending_payment: 'بانتظار الإيصال',
+      ai_reviewing: 'قيد فحص الذكاء الاصطناعي',
+      awaiting_admin: 'بانتظار موافقتك',
+      approved: 'معتمد وتم التسليم',
+      rejected: 'مرفوض',
+    };
+
+    function formatLocalDate(iso) {
+      if (!iso) return '';
+      try {
+        return new Date(iso).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+      } catch {
+        return iso;
+      }
+    }
+
+    async function loadDashboard() {
+      const pin = pinInput.value.trim();
+      if (!pin) return;
+      statusBox.className = 'status-banner';
+      statusBox.textContent = 'جاري تحميل البيانات...';
+
+      try {
+        const [ordersRes, statsRes] = await Promise.all([
+          fetch('/api/admin/orders', { headers: { 'X-Admin-Pin': pin } }),
+          fetch('/api/admin/stats', { headers: { 'X-Admin-Pin': pin } }),
+        ]);
+        const ordersData = await ordersRes.json();
+        const statsData = await statsRes.json();
+        if (!ordersRes.ok) throw new Error(ordersData.detail || 'رمز الإدارة غير صحيح');
+
+        sessionStorage.setItem(PIN_KEY, pin);
+        dashboard.classList.remove('hidden-block');
+        logoutBtn.classList.remove('hidden-block');
+
+        document.getElementById('statTotal').textContent = statsData.total_orders ?? 0;
+        document.getElementById('statAwaiting').textContent = statsData.awaiting_admin ?? 0;
+        document.getElementById('statApproved').textContent = statsData.approved_orders ?? 0;
+        document.getElementById('statRevenue').textContent = `${statsData.approved_revenue ?? 0} ج.م`;
+
+        allOrders = ordersData.orders || [];
+        renderFilteredOrders();
+
+        const tgState = statsData.telegram_enabled ? 'تيليجرام متصل' : 'تيليجرام غير مفعل';
+        const aiState = statsData.gemini_enabled ? 'Gemini مفعل' : 'فحص تجريبي محلي';
+        statusBox.className = 'status-banner is-success';
+        statusBox.textContent = `تم الدخول بنجاح (${tgState} | ${aiState}).`;
+      } catch (err) {
+        dashboard.classList.add('hidden-block');
+        statusBox.className = 'status-banner is-error';
+        statusBox.textContent = err.message;
+      }
+    }
+
+    function renderFilteredOrders() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = allOrders.filter((o) => {
+        if (activeFilter !== 'all' && o.status !== activeFilter) return false;
+        if (!q) return true;
+        const hay = `${o.order_code} ${o.teacher_name} ${o.series_name} ${o.phone} ${o.instapay_ref || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6">لا توجد طلبات مطابقة للعرض الحالي.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((o) => {
+        const ai = o.ai_result || {};
+        const gradesText = (o.selected_grades && o.selected_grades.length)
+          ? o.selected_grades.join(' + ')
+          : (o.notebook_grade || '');
+        const receiptCell = o.receipt_path
+          ? `<button type="button" class="thumb-btn" onclick="openReceipt('${o.receipt_path}', '${o.order_code}')">
+               <img src="${o.receipt_path}" class="receipt-thumb" alt="إيصال ${o.order_code}">
+             </button>
+             <div>${ai.notes || ''}</div>`
+          : 'لم يرفع إيصال';
+
+        const actions = o.status === 'approved'
+          ? `<div style="display:flex;flex-direction:column;gap:6px;">` +
+              (o.download_links || []).map((dl) =>
+                `<a class="btn btn-secondary" href="${dl.url}">${dl.grade} PDF</a>`
+              ).join('') +
+            `</div>`
+          : `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+               <button type="button" class="btn btn-primary" onclick="decide('${o.order_code}', 'approve')">موافقة وتوليد</button>
+               <button type="button" class="btn btn-danger" onclick="decide('${o.order_code}', 'reject')">رفض</button>
+             </div>`;
+
+        return `
+          <tr>
+            <td>
+              <div><strong>${o.order_code}</strong></div>
+              <div class="pages-figure">${formatLocalDate(o.created_at)}</div>
+            </td>
+            <td>
+              <div><strong>${gradesText}</strong></div>
+              <div>${o.teacher_name} | ${o.series_name}</div>
+              <div>${o.phone}</div>
+            </td>
+            <td>
+              <div><strong>${o.amount} ج.م</strong></div>
+              <div>المرجع: ${o.instapay_ref || 'غير متاح'}</div>
+            </td>
+            <td>${receiptCell}</td>
+            <td>
+              <div><strong>${STATUS_LABELS[o.status] || o.status}</strong></div>
+              ${o.admin_note ? `<div class="pages-figure">${o.admin_note}</div>` : ''}
+            </td>
+            <td>${actions}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.openReceipt = function(src, code) {
+      receiptModalImg.src = src;
+      receiptModalTitle.textContent = `إيصال الطلب ${code}`;
+      receiptModal.classList.remove('hidden-block');
+    };
+
+    window.decide = async function(code, action) {
+      let reason = 'رفض من لوحة الإدارة';
+      if (action === 'reject') {
+        const entered = window.prompt('سبب الرفض (يظهر للعميل):', 'لم يصل التحويل أو الإيصال غير واضح');
+        if (entered === null) return;
+        if (entered.trim()) reason = entered.trim();
+      }
+
+      statusBox.className = 'status-banner';
+      statusBox.textContent = action === 'approve'
+        ? `جاري توليد المذكرات الكاملة للطلب ${code}...`
+        : `جاري رفض الطلب ${code}...`;
+
+      try {
+        const res = await fetch(`/api/admin/orders/${code}/${action}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Pin': pinInput.value.trim(),
+          },
+          body: action === 'reject' ? JSON.stringify({ reason }) : undefined,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'فشل تنفيذ الإجراء');
+        statusBox.className = 'status-banner is-success';
+        statusBox.textContent = data.message;
+        await loadDashboard();
+      } catch (err) {
+        statusBox.className = 'status-banner is-error';
+        statusBox.textContent = err.message;
+      }
+    };
+
+    document.getElementById('statusFilters').querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter;
+        document.getElementById('statusFilters').querySelectorAll('button').forEach((b) => {
+          b.classList.toggle('is-active-choice', b === btn);
+        });
+        renderFilteredOrders();
+      });
+    });
+
+    searchInput.addEventListener('input', renderFilteredOrders);
+    document.getElementById('refreshBtn').addEventListener('click', loadDashboard);
+
+    document.getElementById('testTelegramBtn').addEventListener('click', async () => {
+      statusBox.className = 'status-banner';
+      statusBox.textContent = 'جاري إرسال رسالة اختبار إلى تيليجرام...';
+      try {
+        const res = await fetch('/api/admin/test-telegram', {
+          method: 'POST',
+          headers: { 'X-Admin-Pin': pinInput.value.trim() },
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'فشل اختبار تيليجرام');
+        statusBox.className = 'status-banner is-success';
+        statusBox.textContent = data.detail;
+      } catch (err) {
+        statusBox.className = 'status-banner is-error';
+        statusBox.textContent = err.message;
+      }
+    });
+
+    document.getElementById('closeReceiptModal').addEventListener('click', () => {
+      receiptModal.classList.add('hidden-block');
+    });
+    receiptModal.addEventListener('click', (e) => {
+      if (e.target === receiptModal) receiptModal.classList.add('hidden-block');
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      sessionStorage.removeItem(PIN_KEY);
+      pinInput.value = '';
+      dashboard.classList.add('hidden-block');
+      logoutBtn.classList.add('hidden-block');
+      statusBox.className = 'status-banner';
+      statusBox.textContent = 'تم تسجيل الخروج.';
+    });
+
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadDashboard();
+    });
+
+    const savedPin = sessionStorage.getItem(PIN_KEY);
+    if (savedPin) {
+      pinInput.value = savedPin;
+      loadDashboard();
+    }
+  </script>
+</body>
+</html>
