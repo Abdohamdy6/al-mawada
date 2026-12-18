@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "al-mawada",
+  "main": "worker.js",
+  "compatibility_date": "2025-10-01",
+  "assets": {
+    "directory": "./app/static",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "BACKEND_ORIGIN": "https://al-mawada.onrender.com"
+  },
+  "routes": [
+    {
+      "pattern": "almawada.online",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.almawada.online",
+      "custom_domain": true
+    }
+  ]
+}
