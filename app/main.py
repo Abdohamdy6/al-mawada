@@ -121,7 +121,7 @@ def _build_whatsapp_url(order: dict, download_links: list[dict]) -> Optional[str
     for dl in download_links:
         lines.append(f"• {dl['grade']}: {dl['full_url']}")
     lines.append("")
-    lines.append("رابط التحميل متاح لمدة 24 ساعة (حتى 3 مرات تحميل لكل مذكرة).")
+    lines.append("رابط التحميل متاح لمدة أسبوع كامل (7 أيام) بعدد مرات تحميل مفتوح.")
     return f"https://wa.me/{wa_phone}?text={quote('\n'.join(lines))}"
 
 
@@ -332,8 +332,8 @@ async def get_public_config():
             "phone": settings.VODAFONE_CASH_PHONE,
             "url": settings.VODAFONE_CASH_URL,
         },
-        "max_downloads": settings.MAX_DOWNLOADS,
-        "download_ttl_hours": settings.DOWNLOAD_TTL_HOURS,
+        "max_downloads": 0,
+        "download_ttl_hours": max(168, int(settings.DOWNLOAD_TTL_HOURS)),
     }
 
 
@@ -567,20 +567,10 @@ def _validate_download_order(order: Optional[dict]) -> dict:
     if not order or order["status"] != "approved":
         raise HTTPException(status_code=404, detail="رابط التحميل غير صالح أو غير مفعل")
 
-    bundle_count = max(
-        1,
-        len(order.get("output_files") or {}),
-        len(order.get("notebook_ids") or [1]),
-    )
-    allowed_hits = int(order["max_downloads"]) * bundle_count
-    if order["download_count"] >= allowed_hits:
-        raise HTTPException(
-            status_code=403,
-            detail="تم استنفاد الحد الأقصى لمرات التحميل المسموحة لهذا الطلب.",
-        )
-
     if order.get("expires_at"):
         exp = datetime.fromisoformat(order["expires_at"])
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
         if datetime.now(timezone.utc) > exp:
             raise HTTPException(status_code=403, detail="انتهت صلاحية رابط التحميل المؤقت.")
     return order

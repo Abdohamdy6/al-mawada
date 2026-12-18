@@ -64,7 +64,7 @@ def init_db() -> None:
                 admin_note TEXT,
                 download_token TEXT UNIQUE,
                 download_count INTEGER NOT NULL DEFAULT 0,
-                max_downloads INTEGER NOT NULL DEFAULT 3,
+                max_downloads INTEGER NOT NULL DEFAULT 0,
                 expires_at TEXT,
                 output_pdf_path TEXT,
                 output_files_json TEXT,
@@ -378,6 +378,35 @@ def init_db() -> None:
                 row,
             )
 
+        # Ensure all existing/old links have unlimited downloads and 7-day (168h) validity
+        conn.execute("UPDATE orders SET max_downloads = 0 WHERE max_downloads != 0")
+        min_ttl = timedelta(hours=max(168, int(settings.DOWNLOAD_TTL_HOURS)))
+        now_dt = datetime.now(timezone.utc)
+        approved_rows = conn.execute(
+            "SELECT id, expires_at, updated_at, created_at FROM orders WHERE status = 'approved' AND download_token IS NOT NULL"
+        ).fetchall()
+        for ar in approved_rows:
+            base_dt = _parse_iso_utc(ar["updated_at"]) or _parse_iso_utc(ar["created_at"]) or now_dt
+            min_exp = base_dt + min_ttl
+            cur_exp = _parse_iso_utc(ar["expires_at"])
+            if cur_exp is None or cur_exp < min_exp:
+                conn.execute(
+                    "UPDATE orders SET expires_at = ? WHERE id = ?",
+                    (min_exp.isoformat(), ar["id"]),
+                )
+
+
+def _parse_iso_utc(val: str | None) -> datetime | None:
+    if not val:
+        return None
+    try:
+        dt = datetime.fromisoformat(val)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
 
 def list_notebooks() -> list[dict[str, Any]]:
     with get_conn() as conn:
@@ -486,7 +515,7 @@ def create_order(
                 watermark_text,
                 watermark_opacity,
                 amount,
-                settings.MAX_DOWNLOADS,
+                0,
                 now,
                 now,
             ),
@@ -685,7 +714,8 @@ def approve_order(
     admin_note: str = "تمت الموافقة وإصدار المذكرات",
 ) -> dict[str, Any] | None:
     now = datetime.now(timezone.utc)
-    expires = (now + timedelta(hours=settings.DOWNLOAD_TTL_HOURS)).isoformat()
+    ttl_hours = max(168, int(settings.DOWNLOAD_TTL_HOURS))
+    expires = (now + timedelta(hours=ttl_hours)).isoformat()
     first_path = next(iter(output_files.values()), "")
     str_map = {str(k): v for k, v in output_files.items()}
     with get_conn() as conn:
@@ -696,6 +726,7 @@ def approve_order(
                 download_token = ?,
                 output_pdf_path = ?,
                 output_files_json = ?,
+                max_downloads = 0,
                 expires_at = ?,
                 admin_note = ?,
                 updated_at = ?

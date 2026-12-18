@@ -682,7 +682,7 @@
             تحميل ${item.label || item.grade}${item.pages_count ? ` (${item.pages_count} صفحة PDF)` : ' (ملف PDF)'}
           </a>
         `).join('');
-        els.downloadMeta.textContent = `كود الطلب: ${order.order_code} — رابط التحميل صالح لمدة 24 ساعة.`;
+        els.downloadMeta.textContent = `كود الطلب: ${order.order_code} — رابط التحميل صالح لمدة أسبوع كامل (بعدد مرات تحميل مفتوح).`;
         els.downloadArea.classList.remove('hidden-block');
       } else if (order.status === 'rejected') {
         stopPolling();

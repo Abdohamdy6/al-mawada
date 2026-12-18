@@ -50,9 +50,9 @@ class Settings:
     PRICE_NOTEBOOK_3: int = int(os.getenv("PRICE_NOTEBOOK_3", "100"))
     BUNDLE_3_PRICE: int = int(os.getenv("BUNDLE_3_PRICE", "280"))
 
-    # Download security
-    MAX_DOWNLOADS: int = int(os.getenv("MAX_DOWNLOADS", "3"))
-    DOWNLOAD_TTL_HOURS: int = int(os.getenv("DOWNLOAD_TTL_HOURS", "24"))
+    # Download security (0 = unlimited downloads, 168 hours = 7 days)
+    MAX_DOWNLOADS: int = int(os.getenv("MAX_DOWNLOADS", "0"))
+    DOWNLOAD_TTL_HOURS: int = int(os.getenv("DOWNLOAD_TTL_HOURS", "168"))
 
 
 settings = Settings()

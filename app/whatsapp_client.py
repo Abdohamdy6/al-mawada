@@ -50,7 +50,7 @@ async def send_download_links_whatsapp(
     for dl in download_links:
         lines.append(f"• {dl['grade']}: {dl['full_url']}")
     lines.append("")
-    lines.append("روابط التحميل صالحة لمدة 24 ساعة (حتى 3 مرات تحميل لكل مذكرة).")
+    lines.append("روابط التحميل صالحة لمدة أسبوع كامل (7 أيام) بعدد مرات تحميل مفتوح.")
 
     url = f"https://graph.facebook.com/v21.0/{settings.WHATSAPP_PHONE_NUMBER_ID}/messages"
     headers = {
