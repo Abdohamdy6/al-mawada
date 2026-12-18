@@ -30,6 +30,7 @@ async def verify_instapay_receipt(
         if duplicate:
             return {
                 "accepted_by_ai": False,
+                "reject_reason": "duplicate_reference",
                 "demo_mode": True,
                 "is_instapay_receipt": True,
                 "amount": expected_amount,
@@ -41,6 +42,7 @@ async def verify_instapay_receipt(
             }
         return {
             "accepted_by_ai": True,
+            "reject_reason": None,
             "demo_mode": True,
             "is_instapay_receipt": True,
             "amount": expected_amount,
@@ -103,6 +105,7 @@ async def verify_instapay_receipt(
     except Exception as exc:
         return {
             "accepted_by_ai": False,
+            "reject_reason": None,
             "demo_mode": False,
             "is_instapay_receipt": False,
             "amount": None,
@@ -117,26 +120,42 @@ async def verify_instapay_receipt(
     amount_val = parsed.get("amount")
     ref = (parsed.get("reference_number") or "").strip()
 
+    if ref and is_reference_used(ref, exclude_order_id=order_id):
+        parsed["accepted_by_ai"] = False
+        parsed["reject_reason"] = "duplicate_reference"
+        parsed["demo_mode"] = False
+        parsed["notes"] = f"رقم المرجع ({ref}) مستخدم في طلب سابق."
+        return parsed
+
     if not is_receipt:
         parsed["accepted_by_ai"] = False
+        parsed["reject_reason"] = None
         parsed["demo_mode"] = False
         parsed.setdefault("notes", "الصورة المرفوعة لا تبدو كإيصال تحويل إنستاباي أو فودافون كاش.")
         return parsed
 
-    if amount_val is None or float(amount_val) < float(expected_amount):
+    try:
+        numeric_amount = float(amount_val) if amount_val is not None else None
+    except (TypeError, ValueError):
+        numeric_amount = None
+
+    if numeric_amount is None:
         parsed["accepted_by_ai"] = False
+        parsed["reject_reason"] = None
+        parsed["demo_mode"] = False
+        parsed["notes"] = f"تعذر قراءة المبلغ تلقائياً (المطلوب {expected_amount} ج.م) — يرجى المراجعة يدوياً."
+        return parsed
+
+    if numeric_amount < float(expected_amount):
+        parsed["accepted_by_ai"] = False
+        parsed["reject_reason"] = "amount_too_low"
         parsed["demo_mode"] = False
         parsed["notes"] = (
             f"المبلغ المقروء ({amount_val}) أقل من المطلوب ({expected_amount} ج.م)."
         )
         return parsed
 
-    if ref and is_reference_used(ref, exclude_order_id=order_id):
-        parsed["accepted_by_ai"] = False
-        parsed["demo_mode"] = False
-        parsed["notes"] = f"رقم المرجع ({ref}) مستخدم في طلب سابق."
-        return parsed
-
     parsed["accepted_by_ai"] = True
+    parsed["reject_reason"] = None
     parsed["demo_mode"] = False
     return parsed
