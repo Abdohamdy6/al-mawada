@@ -44,11 +44,13 @@ def _resolve_font_archive() -> tuple[fitz.Archive, str, str, str]:
 
 FONT_ARCHIVE, FONT_DISPLAY_NAME, FONT_BOLD_NAME, FONT_REG_NAME = _resolve_font_archive()
 
-# All 16 source PDFs (kept strictly read-only on disk)
+# All 18 source PDFs (kept strictly read-only on disk)
 PDF_SOURCES: dict[str, Path] = {
     "1": WORKSPACE_ROOT / "1.pdf",
     "2": WORKSPACE_ROOT / "2.pdf",
     "3": WORKSPACE_ROOT / "3.pdf",
+    "4": NEW_PDF_DIR / "4.pdf",
+    "5": NEW_PDF_DIR / "5.pdf",
     "6": NEW_PDF_DIR / "6.pdf",
     "q1000_1": NEW_PDF_DIR / "thousand 1.pdf",
     "q1000_2": NEW_PDF_DIR / "thousand 2.pdf",
@@ -64,7 +66,7 @@ PDF_SOURCES: dict[str, Path] = {
     "exam_3": NEW_PDF_DIR / "exam3.pdf",
 }
 
-# Product catalog ID (1..13) -> list of (file_key, clean Arabic label for download buttons & filenames)
+# Product catalog ID (1..15) -> list of (file_key, clean Arabic label for download buttons & filenames)
 PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     1: [("1", "مذكرة المراجعة الشاملة — الصف الأول الإعدادي")],
     2: [("2", "مذكرة المراجعة الشاملة — الصف الثاني الإعدادي")],
@@ -88,6 +90,8 @@ PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     11: [("exam_1", "الامتحانات الشاملة — الصف الأول الإعدادي")],
     12: [("exam_2", "الامتحانات الشاملة — الصف الثاني الإعدادي")],
     13: [("exam_3", "الامتحانات الشاملة — الصف الثالث الإعدادي")],
+    14: [("4", "مذكرة المراجعة الشاملة — الصف الرابع الابتدائي")],
+    15: [("5", "مذكرة المراجعة الشاملة — الصف الخامس الابتدائي")],
 }
 
 ALL_PRODUCT_IDS: tuple[int, ...] = tuple(PRODUCT_FILES.keys())
@@ -210,6 +214,24 @@ SHOWCASE_FILE_PAGES: dict[int, list[tuple[str, int, str]]] = {
         ("exam_3", 42, "الاختبار الاسترشادي الأول"),
         ("exam_3", 58, "ملحق الإجابات النموذجية"),
         ("exam_3", 71, "إجابات الاختبارات الاسترشادية"),
+    ],
+    14: [
+        ("4", 0, "الغلاف الخارجي"),
+        ("4", 1, "نص الاستماع — الوحدة الأولى"),
+        ("4", 18, "بنك أسئلة الوحدة الأولى"),
+        ("4", 39, "بنك أسئلة الوحدة الثانية"),
+        ("4", 62, "بنك أسئلة الوحدة الثالثة"),
+        ("4", 82, "نموذج امتحان شامل"),
+        ("4", 98, "نموذج الإجابة الشامل"),
+    ],
+    15: [
+        ("5", 0, "الغلاف الخارجي"),
+        ("5", 1, "نص الاستماع — الوحدة الأولى"),
+        ("5", 10, "النص الشعري وتطبيقاته"),
+        ("5", 18, "بنك أسئلة الوحدة الأولى"),
+        ("5", 37, "بنك أسئلة الوحدة الثانية"),
+        ("5", 78, "نموذج امتحان نهائي"),
+        ("5", 95, "نموذج الإجابة الشامل"),
     ],
 }
 
@@ -531,6 +553,16 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
         cover_rects = [fitz.Rect(165, 542 + y_off, 430, 608 + y_off)]
     elif file_key == "q110_3":
         cover_rects = [fitz.Rect(150, 496, 445, 566)]
+    elif file_key == "4":
+        cover_rects = [
+            fitz.Rect(110, 260, 485, 353),
+            fitz.Rect(130, 528, 465, 600),
+        ]
+    elif file_key == "5":
+        cover_rects = [
+            fitz.Rect(95, 165, 500, 234),
+            fitz.Rect(190, 383, 405, 452),
+        ]
     elif file_key == "6":
         cover_rects = [
             fitz.Rect(110, 254, 485, 346),
@@ -612,6 +644,26 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
                                 if _span_is_brand(s["text"]) or s["bbox"][0] < 405:
                                     sb = s["bbox"]
                                     rects.append(fitz.Rect(sb[0] - 1, sb[1], sb[2] + 1, sb[3]))
+        elif file_key == "4":
+            # Keep left crimson page counter untouched
+            rects.append(fitz.Rect(110, 816, 576, 840))
+            if pi == 90:
+                rects.append(fitz.Rect(60, 22, 535, 66))
+        elif file_key == "5":
+            for b in page.get_text("dict")["blocks"]:
+                if b["type"] != 0:
+                    continue
+                for l in b["lines"]:
+                    if abs(l["dir"][1]) > 0.1 or l["bbox"][1] < 790:
+                        continue
+                    ltxt = "".join(s["text"] for s in l["spans"])
+                    if _has_brand(ltxt):
+                        lb = l["bbox"]
+                        rects.append(fitz.Rect(lb[0] - 2, lb[1], lb[2] + 2, lb[3]))
+            if pi == 87:
+                rects.append(fitz.Rect(370, 20, 564, 44))
+            elif pi == 91:
+                rects.append(fitz.Rect(35, 19, 212, 41))
         elif file_key == "6":
             # Top header: redact only #1e3a5f spans (color != white), preserving the left navy section badge
             for b in page.get_text("dict")["blocks"]:
@@ -1050,6 +1102,34 @@ def _stamp_file_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
+    elif file_key == "4":
+        page.insert_htmlbox(
+            fitz.Rect(110, 268, 485, 348),
+            f'<div style="font-family:\'ArDisplay\';font-size:24pt;color:#1E3A8A;line-height:1.3;">{s_esc} في اللغة العربية</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(130, 530, 465, 598),
+            f'<div style="font-family:\'ArBold\';font-size:20pt;color:#1E3A8A;line-height:1.25;">{t_prep_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:18pt;color:#B91C1C;margin-top:4px;line-height:1.2;">{p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "5":
+        page.insert_htmlbox(
+            fitz.Rect(95, 174, 500, 230),
+            f'<div style="font-family:\'ArDisplay\';font-size:23pt;color:#047857;line-height:1.3;">{s_esc} في اللغة العربية</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(190, 386, 405, 449),
+            f'<div style="font-family:\'ArBold\';font-size:17.5pt;color:#003399;line-height:1.25;">{t_prep_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:16pt;color:#B91C1C;margin-top:3px;line-height:1.2;">{p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
     elif file_key in ("q110_1", "q110_2"):
         y_off = 10 if file_key == "q110_2" else 0
         page.insert_htmlbox(
@@ -1212,6 +1292,55 @@ def _stamp_file_inner(
             page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
         else:
             footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+    elif file_key == "4":
+        if page_num == 91:
+            css_4 = f"""
+            @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+            body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+            """
+            page.insert_htmlbox(
+                fitz.Rect(50, 26, 545, 62),
+                f'<div style="font-size:10.5pt;color:#1E3A8A;text-align:center;line-height:1.3;">نموذج الإجابة الشامل المختصر — {s_esc} ({t_esc} — {p_esc})</div>',
+                css=css_4,
+                archive=FONT_ARCHIVE,
+            )
+        f_rect = fitz.Rect(114, 818, 572, 838)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+    elif file_key == "5":
+        if page_num in (88, 92):
+            css_5 = f"""
+            @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+            body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+            """
+            if page_num == 88:
+                page.insert_htmlbox(
+                    fitz.Rect(340, 22, 560, 42),
+                    f'<div style="font-size:9pt;color:#FFFFFF;text-align:right;line-height:1.25;">{t_esc} — {p_esc}</div>',
+                    css=css_5,
+                    archive=FONT_ARCHIVE,
+                )
+            else:
+                page.insert_htmlbox(
+                    fitz.Rect(36, 21, 215, 40),
+                    f'<div style="font-size:8.5pt;color:#FFFFFF;text-align:left;line-height:1.25;">{t_esc} — {p_esc}</div>',
+                    css=css_5,
+                    archive=FONT_ARCHIVE,
+                )
+        f_rect = fitz.Rect(110, 816, 555, 836)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+        page.insert_text(
+            fitz.Point(42, 829),
+            f"{page_num} / {total_pages}",
+            fontname="helv",
+            fontsize=9.0,
+            color=(0.016, 0.471, 0.341),
+        )
     elif file_key == "6":
         if page_num == 2:
             css_ybox = f"""
@@ -1433,6 +1562,12 @@ def _build_header_png_for_file(
 
 
 def _build_footer_png_for_file(file_key: str, series_name: str, teacher_name: str, phone: str) -> bytes:
+    if file_key == "4":
+        footer_text = f"{series_name.strip()} في اللغة العربية | الصف الرابع الابتدائي | {teacher_name.strip()} — {phone.strip()}"
+        return _make_footer_png(footer_text, "#1E3A8A", 458, 20, align="right", font_size_pt=8.8)
+    if file_key == "5":
+        footer_text = f"{series_name.strip()}  |  {_format_prep_label(teacher_name)}  |  {phone.strip()}"
+        return _make_footer_png(footer_text, "#047857", 445, 20, align="center", font_size_pt=8.8)
     if file_key == "6":
         return _make_dual_footer_6_png(series_name, teacher_name, phone)
     if file_key == "exam_3":
