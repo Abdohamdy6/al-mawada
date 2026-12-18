@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-block: var(--space-3);
+  padding-block: var(--space-2);
 }
 
 .wordmark {
@@ -47,7 +47,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 38px;
   padding-inline: var(--space-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
@@ -74,10 +74,6 @@
 .wizard-step-btn.is-done {
   border-color: var(--color-accent);
   color: var(--color-ink);
-}
-
-.step-label-short {
-  display: none;
 }
 
 .wizard-step {
@@ -1133,7 +1129,7 @@
     gap: var(--space-1);
   }
   .wordmark {
-    font-size: 1.15rem;
+    font-size: 1.05rem;
   }
   .wordmark svg {
     width: 20px;
@@ -1145,15 +1141,9 @@
     gap: var(--space-1);
   }
   .wizard-step-btn {
-    min-height: 34px;
-    font-size: 0.72rem;
+    min-height: 32px;
+    font-size: 0.74rem;
     padding-inline: var(--space-1);
-  }
-  .step-label-full {
-    display: none;
-  }
-  .step-label-short {
-    display: inline;
   }
   .hero {
     padding-block: var(--space-4);
