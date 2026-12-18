@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import mimetypes
 import re
 from pathlib import Path
@@ -12,6 +13,8 @@ import httpx
 
 from app.config import settings
 from app.database import is_reference_used
+
+logger = logging.getLogger("almawadda.ai")
 
 
 async def verify_instapay_receipt(
@@ -74,10 +77,12 @@ async def verify_instapay_receipt(
         "}"
     )
 
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.GEMINI_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
+    candidate_models = list(
+        dict.fromkeys(
+            m for m in (settings.GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite") if m
+        )
     )
+    headers = {"x-goog-api-key": settings.GEMINI_API_KEY}
     payload = {
         "contents": [
             {
@@ -93,16 +98,25 @@ async def verify_instapay_receipt(
         },
     }
 
-    try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(url, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-        raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
-        # Strip markdown fences if any
-        raw_text = re.sub(r"^```json\s*|\s*```$", "", raw_text.strip(), flags=re.IGNORECASE)
-        parsed = json.loads(raw_text)
-    except Exception as exc:
+    parsed = None
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        for model_name in candidate_models:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+            try:
+                resp = await client.post(url, headers=headers, json=payload)
+                resp.raise_for_status()
+                data = resp.json()
+                raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
+                raw_text = re.sub(r"^```json\s*|\s*```$", "", raw_text.strip(), flags=re.IGNORECASE)
+                parsed = json.loads(raw_text)
+                if isinstance(parsed, dict):
+                    break
+            except Exception as exc:
+                logger.warning("Gemini model %s failed: %s", model_name, type(exc).__name__)
+                parsed = None
+                continue
+
+    if parsed is None:
         return {
             "accepted_by_ai": False,
             "reject_reason": None,
@@ -113,7 +127,7 @@ async def verify_instapay_receipt(
             "date_time": None,
             "reference_number": None,
             "confidence": 0.0,
-            "notes": f"تعذر تحليل الصورة عبر Gemini API: {exc}",
+            "notes": "خادم جيميناي مشغول حالياً — يرجى مراجعة صورة الإيصال يدوياً.",
         }
 
     is_receipt = bool(parsed.get("is_instapay_receipt"))

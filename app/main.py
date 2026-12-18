@@ -443,7 +443,7 @@ async def upload_receipt(order_code: str, receipt: UploadFile = File(...)):
                 expected_amount=order["amount"],
                 order_id=order["id"],
             ),
-            timeout=8.0,
+            timeout=12.0,
         )
     except Exception as exc:
         logger.warning("AI verification skipped/timed out for %s: %s", order_code, exc)
