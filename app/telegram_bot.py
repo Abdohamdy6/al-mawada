@@ -100,6 +100,8 @@ async def send_order_notification(
     amount_read = ai_result.get("amount")
     amount_text = str(amount_read) if amount_read is not None else "غير مقروء"
     notes_text = str(ai_result.get("notes") or "")[:300]
+    warnings = [str(w).strip() for w in (ai_result.get("warnings") or []) if str(w).strip()]
+    warning_line = f"تحذير: {' | '.join(warnings)}\n" if warnings else ""
     caption = (
         f"طلب جديد — سلسلة المودة\n"
         f"كود الطلب: {order_code}\n"
@@ -109,6 +111,7 @@ async def send_order_notification(
         f"الهاتف: {order['phone']}\n"
         f"المبلغ المطلوب: {order['amount']} ج.م\n"
         f"--- فحص AI ---\n"
+        f"{warning_line}"
         f"حالة الفحص (AI): {ai_verdict}\n"
         f"المبلغ المقروء: {amount_text}\n"
         f"رقم المرجع: {ai_result.get('reference_number') or 'غير متاح'}\n"

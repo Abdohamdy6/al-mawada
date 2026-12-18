@@ -428,17 +428,73 @@ def _compute_image_hashes(raw_bytes: bytes) -> tuple[str, str]:
     return sha256, f"{bits:016x}"
 
 
-async def _notify_telegram_receipt_bg(
+async def _verify_and_notify_receipt_bg(
     order_code: str,
     receipt_path: Path,
-    ai_result: dict,
+    expected_amount: int,
+    order_id: int,
+    dup_image_order: Optional[str],
 ) -> None:
-    """Send uploaded receipt and background AI summary to admin on Telegram."""
-    latest_order = database.get_order_by_code(order_code)
-    if latest_order:
+    """Run Gemini AI verification in background and notify admin on Telegram with any warnings."""
+    try:
+        ai_result = await asyncio.wait_for(
+            ai_verifier.verify_instapay_receipt(
+                image_path=receipt_path,
+                expected_amount=expected_amount,
+                order_id=order_id,
+            ),
+            timeout=20.0,
+        )
+    except Exception as exc:
+        logger.warning("AI verification skipped/timed out for %s: %s", order_code, exc)
+        ai_result = {
+            "accepted_by_ai": False,
+            "reject_reason": None,
+            "amount": None,
+            "reference_number": None,
+            "notes": "تعذر الفحص التلقائي حالياً — يرجى مراجعة صورة الإيصال يدوياً.",
+        }
+
+    warnings: list[str] = []
+    if dup_image_order and dup_image_order != order_code:
+        warnings.append(f"صورة الإيصال مكررة (مستخدمة سابقاً في الطلب {dup_image_order})")
+
+    reject_reason = ai_result.get("reject_reason")
+    if reject_reason == "duplicate_reference":
+        warnings.append("رقم المرجع مكرر ومستخدم في طلب سابق")
+    elif reject_reason == "amount_too_low":
+        amt = ai_result.get("amount")
+        if amt is not None:
+            try:
+                f_amt = float(amt)
+                amt_str = str(int(f_amt)) if f_amt.is_integer() else str(f_amt)
+            except (TypeError, ValueError):
+                amt_str = str(amt)
+            warnings.append(f"المبلغ المقروء ({amt_str} ج.م) أقل من المطلوب ({expected_amount} ج.م)")
+        else:
+            warnings.append(f"المبلغ المقروء أقل من المطلوب ({expected_amount} ج.م)")
+
+    ai_result["warnings"] = warnings
+    if warnings:
+        ai_result["accepted_by_ai"] = False
+
+    current_order = database.get_order_by_code(order_code)
+    if current_order and current_order.get("status") == "awaiting_admin":
+        updated_order = database.save_receipt_and_ai(
+            order_code=order_code,
+            receipt_path=current_order.get("receipt_path") or f"/media/receipts/{receipt_path.name}",
+            ai_result=ai_result,
+            new_status="awaiting_admin",
+            instapay_ref=ai_result.get("reference_number"),
+            admin_note=None,
+        )
+        if updated_order:
+            current_order = updated_order
+
+    if current_order:
         try:
             await telegram_bot.send_order_notification(
-                order=latest_order,
+                order=current_order,
                 receipt_path=receipt_path,
                 ai_result=ai_result,
             )
@@ -466,78 +522,29 @@ async def upload_receipt(order_code: str, receipt: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="الملف المرفوع ليس صورة صالحة")
 
     dup_order = database.find_duplicate_receipt_hash(sha256, dhash)
-    if dup_order:
-        raise HTTPException(
-            status_code=409,
-            detail="تم استخدام هذا الإيصال مسبقاً ولا يمكن استخدامه مرة أخرى. يرجى رفع صورة إيصال تحويل جديد.",
-        )
 
     dest = RECEIPTS_DIR / f"{order_code}_{uuid.uuid4().hex[:6]}{ext}"
     dest.write_bytes(raw_bytes)
+    if not dup_order:
+        database.register_receipt_hash(sha256, dhash, order_code)
 
-    try:
-        ai_result = await asyncio.wait_for(
-            ai_verifier.verify_instapay_receipt(
-                image_path=dest,
-                expected_amount=order["amount"],
-                order_id=order["id"],
-            ),
-            timeout=12.0,
-        )
-    except Exception as exc:
-        logger.warning("AI verification skipped/timed out for %s: %s", order_code, exc)
-        ai_result = {
-            "accepted_by_ai": False,
-            "reject_reason": None,
-            "amount": None,
-            "reference_number": None,
-            "notes": "تعذر الفحص التلقائي حالياً — يرجى مراجعة صورة الإيصال يدوياً.",
-        }
-
-    reject_reason = ai_result.get("reject_reason")
-    if reject_reason == "duplicate_reference":
-        dest.unlink(missing_ok=True)
-        raise HTTPException(
-            status_code=409,
-            detail="تم استخدام هذا الإيصال مسبقاً ولا يمكن استخدامه مرة أخرى. يرجى رفع صورة إيصال تحويل جديد.",
-        )
-
-    if reject_reason == "amount_too_low":
-        dest.unlink(missing_ok=True)
-        amt = ai_result.get("amount")
-        if amt is not None:
-            try:
-                f_amt = float(amt)
-                amt_str = str(int(f_amt)) if f_amt.is_integer() else str(f_amt)
-            except (TypeError, ValueError):
-                amt_str = str(amt)
-            detail_msg = (
-                f"المبلغ المرسل ({amt_str} ج.م) أقل من المطلوب ({order['amount']} ج.م). "
-                "يرجى التأكد من الإيصال والمحاولة مرة أخرى."
-            )
-        else:
-            detail_msg = (
-                f"المبلغ المرسل أقل من المطلوب ({order['amount']} ج.م). "
-                "يرجى التأكد من الإيصال والمحاولة مرة أخرى."
-            )
-        raise HTTPException(status_code=400, detail=detail_msg)
-
-    database.register_receipt_hash(sha256, dhash, order_code)
-
+    initial_ai = {"accepted_by_ai": False, "notes": "جارٍ فحص الإيصال تلقائياً في الخلفية..."}
     updated = database.save_receipt_and_ai(
         order_code=order_code,
         receipt_path=f"/media/receipts/{dest.name}",
-        ai_result=ai_result,
+        ai_result=initial_ai,
         new_status="awaiting_admin",
-        instapay_ref=ai_result.get("reference_number"),
+        instapay_ref=None,
         admin_note=None,
     )
 
     task = asyncio.create_task(
-        _notify_telegram_receipt_bg(
+        _verify_and_notify_receipt_bg(
             order_code=order_code,
             receipt_path=dest,
-            ai_result=ai_result,
+            expected_amount=order["amount"],
+            order_id=order["id"],
+            dup_image_order=dup_order,
         )
     )
     _BG_TASKS.add(task)

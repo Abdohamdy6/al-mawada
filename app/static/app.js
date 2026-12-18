@@ -17,6 +17,7 @@
     demoPages: [],
     demoIndex: 0,
     watermarkEdited: false,
+    isUploadingReceipt: false,
     currentOrder: null,
     pollTimer: null,
   };
@@ -612,8 +613,8 @@
   }
 
   async function uploadReceipt(e) {
-    e.preventDefault();
-    if (!state.currentOrder) return;
+    if (e) e.preventDefault();
+    if (!state.currentOrder || state.isUploadingReceipt) return;
     const file = els.receiptInput.files[0];
     if (!file) {
       els.step3Status.className = 'status-banner is-error';
@@ -621,6 +622,7 @@
       return;
     }
 
+    state.isUploadingReceipt = true;
     els.uploadReceiptBtn.disabled = true;
     els.step3Status.className = 'status-banner';
     els.step3Status.textContent = 'جاري رفع الإيصال...';
@@ -645,6 +647,8 @@
       els.step3Status.className = 'status-banner is-error';
       els.step3Status.textContent = err.message;
       els.uploadReceiptBtn.disabled = false;
+    } finally {
+      state.isUploadingReceipt = false;
     }
   }
 
@@ -965,6 +969,9 @@
       els.receiptPreviewBox.classList.remove('hidden-block');
     };
     reader.readAsDataURL(file);
+    if (state.currentOrder && !state.isUploadingReceipt) {
+      uploadReceipt();
+    }
   });
 
   if (els.openTrackModalBtn && els.trackOrderModal) {
