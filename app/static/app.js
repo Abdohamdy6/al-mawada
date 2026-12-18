@@ -6,6 +6,7 @@
   const state = {
     notebooks: [],
     bundle3Price: 280,
+    activeCategory: 'arabic',
     selectedIds: new Set(), // Empty by default so user chooses freely
     currentStep: 1,
     maxReachedStep: 1,
@@ -20,15 +21,25 @@
     pollTimer: null,
   };
 
+  const CATEGORY_SHORT = {
+    arabic: 'مراجعة',
+    questions: '1000+110',
+    religion: 'دينية',
+  };
+
   const els = {
     heroSection: document.getElementById('heroSection'),
     heroQuickPreviewBtn: document.getElementById('heroQuickPreviewBtn'),
     stepButtons: [...document.querySelectorAll('.wizard-step-btn')],
     stepSections: [1, 2, 3, 4].map((n) => document.getElementById(`wizardStep${n}`)),
+    categoryTabBtns: [...document.querySelectorAll('.category-tab')],
+    specialOfferStrip: document.getElementById('specialOfferStrip'),
+    selectedChipsBar: document.getElementById('selectedChipsBar'),
+    selectedChipsTitle: document.getElementById('selectedChipsTitle'),
+    selectedChipsTotal: document.getElementById('selectedChipsTotal'),
+    selectedChipsList: document.getElementById('selectedChipsList'),
     catalogGrid: document.getElementById('catalogGrid'),
     topAddBundleBtn: document.getElementById('topAddBundleBtn'),
-    bundleSummaryTitle: document.getElementById('bundleSummaryTitle'),
-    bundleSummarySub: document.getElementById('bundleSummarySub'),
     step1CounterText: document.getElementById('step1CounterText'),
     step1Error: document.getElementById('step1Error'),
     toStep2Btn: document.getElementById('toStep2Btn'),
@@ -237,8 +248,19 @@
 
   function calculateTotal() {
     const chosen = getSelectedNotebooks();
-    if (chosen.length === 3) return state.bundle3Price;
+    const hasArabicBundle = [1, 2, 3].every((id) => state.selectedIds.has(id));
+    if (hasArabicBundle) {
+      const otherSum = chosen
+        .filter((n) => ![1, 2, 3].includes(n.id))
+        .reduce((acc, nb) => acc + Number(nb.price), 0);
+      return state.bundle3Price + otherSum;
+    }
     return chosen.reduce((acc, nb) => acc + Number(nb.price), 0);
+  }
+
+  function formatShortProduct(nb) {
+    const prefix = CATEGORY_SHORT[nb.category] || nb.title;
+    return `${prefix}: ${nb.grade}`;
   }
 
   function formatPrepLabel(teacher) {
@@ -254,12 +276,60 @@
     const exists = list.some((n) => n.id === prevId);
     const nextId = exists ? prevId : list[0].id;
     els.notebookSelect.innerHTML = list
-      .map((n) => `<option value="${n.id}">${n.grade} (${n.pages_count} صفحة — ${n.price} ج.م)</option>`)
+      .map((n) => `<option value="${n.id}">${n.title} — ${n.grade} (${n.price} ج.م)</option>`)
       .join('');
     els.notebookSelect.value = String(nextId);
     if (nextId !== state.activePreviewNotebookId || !state.viewerPages.length) {
       state.isLivePreview = false;
       loadFreePreviewForNotebook(nextId);
+    }
+  }
+
+  function renderCategoryTabsAndChips() {
+    if (els.specialOfferStrip) {
+      els.specialOfferStrip.classList.toggle('hidden-block', state.activeCategory !== 'arabic');
+    }
+
+    const counts = { arabic: 0, questions: 0, religion: 0 };
+    getSelectedNotebooks().forEach((nb) => {
+      if (counts[nb.category] !== undefined) counts[nb.category] += 1;
+    });
+
+    els.categoryTabBtns.forEach((btn) => {
+      const cat = btn.dataset.category;
+      const active = cat === state.activeCategory;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      const badge = btn.querySelector('.tab-badge');
+      if (badge) {
+        const c = counts[cat] || 0;
+        badge.textContent = String(c);
+        badge.classList.toggle('hidden-block', c === 0);
+      }
+    });
+
+    if (els.selectedChipsBar) {
+      const chosen = getSelectedNotebooks();
+      els.selectedChipsBar.classList.toggle('hidden-block', chosen.length === 0);
+      if (chosen.length > 0) {
+        const total = calculateTotal();
+        els.selectedChipsTitle.textContent = `المختار (${chosen.length}):`;
+        els.selectedChipsTotal.textContent = `${total} ج.م`;
+        els.selectedChipsList.innerHTML = chosen.map((nb) => `
+          <button type="button" class="selected-chip" data-remove-id="${nb.id}" aria-label="إزالة ${formatShortProduct(nb)}">
+            <span>${formatShortProduct(nb)}</span>
+            <span aria-hidden="true">×</span>
+          </button>
+        `).join('');
+        els.selectedChipsList.querySelectorAll('.selected-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            state.selectedIds.delete(Number(chip.dataset.removeId));
+            renderCatalog();
+            syncHeroAndSummary();
+            saveSession();
+          });
+        });
+      }
     }
   }
 
@@ -274,31 +344,21 @@
 
     const chosen = getSelectedNotebooks();
     const total = calculateTotal();
-    const isFullBundle = chosen.length === 3;
+    const hasArabicBundle = [1, 2, 3].every((id) => state.selectedIds.has(id));
 
     if (els.topAddBundleBtn) {
-      els.topAddBundleBtn.textContent = isFullBundle
-        ? 'تم اختيار الثلاث مذكرات (280 ج.م)'
+      els.topAddBundleBtn.textContent = hasArabicBundle
+        ? 'تمت إضافة الثلاث مذكرات (280 ج.م)'
         : '+ إضافة الثلاث مذكرات معاً';
-      els.topAddBundleBtn.classList.toggle('is-active-choice', isFullBundle);
+      els.topAddBundleBtn.classList.toggle('is-active-choice', hasArabicBundle);
     }
 
     if (chosen.length === 0) {
-      els.bundleSummaryTitle.textContent = 'لم تختر أي مذكرة بعد';
-      els.bundleSummarySub.textContent = 'اختر صفاً واحداً أو أكثر من البطاقات بالأسفل، أو اضغط «+ إضافة الثلاث مذكرات معاً» بـ 280 ج.م.';
       els.step1CounterText.textContent = 'المختار: 0 مذكرة';
       els.sumNotebook.textContent = 'لم يتم اختيار مذكرة';
-    } else if (isFullBundle) {
-      els.bundleSummaryTitle.textContent = `المختار: الباقة الكاملة (3 مذكرات) بسعر ${total} ج.م بدلاً من 300 ج.م`;
-      els.bundleSummarySub.textContent = 'تم تفعيل العرض الخاص (توفير 20 ج.م) — اضغط «التالي» لكتابة اسمك.';
-      els.step1CounterText.textContent = `المختار: 3 مذكرات — الإجمالي ${total} ج.م`;
-      els.sumNotebook.textContent = 'الباقة الكاملة (الأول + الثاني + الثالث الإعدادي)';
-      els.step1Error.classList.add('hidden-block');
     } else {
-      const names = chosen.map((n) => n.grade).join(' + ');
-      els.bundleSummaryTitle.textContent = `المختار: ${names} (${total} ج.م)`;
-      els.bundleSummarySub.textContent = `يمكنك إضافة باقي الصفوف للحصول على الثلاث معاً بـ ${state.bundle3Price} ج.م أو الضغط على «التالي».`;
-      els.step1CounterText.textContent = `المختار: ${chosen.length} مذكرة — الإجمالي ${total} ج.م`;
+      const names = chosen.map((n) => formatShortProduct(n)).join(' + ');
+      els.step1CounterText.textContent = `المختار: ${chosen.length} — الإجمالي ${total} ج.م`;
       els.sumNotebook.textContent = names;
       els.step1Error.classList.add('hidden-block');
     }
@@ -307,6 +367,7 @@
     if (els.step3AmountHighlight) els.step3AmountHighlight.textContent = `${total} ج.م`;
     els.sumTeacher.textContent = teacherRaw || 'لم يُكتب بعد';
     els.sumSeriesPhone.textContent = [seriesRaw, phoneRaw].filter(Boolean).join(' | ') || 'لم يُكتبا بعد';
+    renderCategoryTabsAndChips();
     syncMobileStickyBar();
     syncPreviewNotebookChoices();
   }
@@ -320,19 +381,21 @@
   }
 
   function selectAllBundle() {
-    state.selectedIds = new Set(state.notebooks.map((n) => n.id));
+    [1, 2, 3].forEach((id) => state.selectedIds.add(id));
     renderCatalog();
     syncHeroAndSummary();
     saveSession();
   }
 
   function renderCatalog() {
-    els.catalogGrid.innerHTML = state.notebooks.map((nb) => {
+    const visible = state.notebooks.filter((nb) => (nb.category || 'arabic') === state.activeCategory);
+    els.catalogGrid.innerHTML = visible.map((nb) => {
       const isChecked = state.selectedIds.has(nb.id);
       const specs = (nb.highlights || []).map((h) => `<li>${h}</li>`).join('');
+      const pagesLabel = nb.category === 'questions' ? `ملفان (${nb.pages_count} صفحة)` : `${nb.pages_count} صفحة`;
       return `
         <article class="notebook-item ${isChecked ? 'is-selected' : ''}">
-          <img class="notebook-thumb" src="${apiUrl(nb.cover_url)}" alt="غلاف مذكرة ${nb.grade}">
+          <img class="notebook-thumb" src="${apiUrl(nb.cover_url)}" alt="غلاف ${nb.title} ${nb.grade}">
           <div class="notebook-body">
             <h3>${nb.grade}</h3>
             <p class="notebook-desc">${nb.description}</p>
@@ -340,7 +403,7 @@
             <div class="notebook-foot">
               <div class="notebook-meta-row">
                 <span class="price-figure">${nb.price} ج.م</span>
-                <span class="pages-figure">${nb.pages_count} صفحة</span>
+                <span class="pages-figure">${pagesLabel}</span>
               </div>
               <div class="notebook-btn-row">
                 <button type="button" class="btn btn-secondary toggle-nb-btn ${isChecked ? 'is-active-choice' : ''}" data-id="${nb.id}">
@@ -614,7 +677,7 @@
         els.checkoutStatus.textContent = 'مبروك! تم تجهيز مذكراتك الكاملة بنجاح. اضغط للتحميل:';
         els.downloadLinksList.innerHTML = data.download_links.map((item) => `
           <a href="${apiUrl(item.url)}" class="btn btn-primary" download>
-            تحميل مذكرة ${item.grade} (${item.pages_count} صفحة PDF)
+            تحميل ${item.label || item.grade}${item.pages_count ? ` (${item.pages_count} صفحة PDF)` : ' (ملف PDF)'}
           </a>
         `).join('');
         els.downloadMeta.textContent = `كود الطلب: ${order.order_code} — رابط التحميل صالح لمدة 24 ساعة.`;
@@ -770,6 +833,13 @@
   els.backToStep3Btn.addEventListener('click', () => goToStep(3));
 
   els.topAddBundleBtn.addEventListener('click', selectAllBundle);
+  els.categoryTabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeCategory = btn.dataset.category || 'arabic';
+      renderCatalog();
+      renderCategoryTabsAndChips();
+    });
+  });
   els.heroQuickPreviewBtn.addEventListener('click', () => openDemoModal(1));
 
   els.heroQuickTeacher.addEventListener('input', () => {

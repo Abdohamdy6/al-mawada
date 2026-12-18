@@ -58,17 +58,25 @@ def _build_download_links(order: dict, base_url: str = "") -> list[dict]:
     origin = (base_url or settings.PUBLIC_BASE_URL or "").rstrip("/")
     links = []
     for nid in order.get("notebook_ids") or [order["notebook_id"]]:
-        nb = all_nbs.get(int(nid))
-        rel_url = f"/api/download/{token}/{nid}"
-        links.append(
-            {
-                "notebook_id": int(nid),
-                "grade": nb["grade"] if nb else f"مذكرة {nid}",
-                "pages_count": nb["pages_count"] if nb else 0,
-                "url": rel_url,
-                "full_url": f"{origin}{rel_url}" if origin else rel_url,
-            }
+        nid_int = int(nid)
+        nb = all_nbs.get(nid_int)
+        product_files = pdf_engine.PRODUCT_FILES.get(
+            nid_int,
+            [(str(nid_int), nb["grade"] if nb else f"مذكرة {nid_int}")],
         )
+        for file_key, file_label in product_files:
+            rel_url = f"/api/download/{token}/{file_key}"
+            links.append(
+                {
+                    "notebook_id": nid_int,
+                    "file_key": file_key,
+                    "grade": file_label,
+                    "label": file_label,
+                    "pages_count": nb["pages_count"] if nb and len(product_files) == 1 else 0,
+                    "url": rel_url,
+                    "full_url": f"{origin}{rel_url}" if origin else rel_url,
+                }
+            )
     return links
 
 
@@ -95,19 +103,21 @@ async def _generate_order_pdfs_bg(order_code: str) -> None:
         return
     try:
         nb_ids = order.get("notebook_ids") or [order["notebook_id"]]
-        output_files: dict[int, str] = {}
+        output_files: dict[str, str] = {}
         for nb_id in nb_ids:
-            out_path = await asyncio.to_thread(
-                pdf_engine.generate_full_pdf,
-                order_code=order["order_code"],
-                notebook_id=int(nb_id),
-                teacher_name=order["teacher_name"],
-                series_name=order["series_name"],
-                phone=order["phone"],
-                watermark_text=order["watermark_text"],
-                watermark_opacity=float(order["watermark_opacity"]),
-            )
-            output_files[int(nb_id)] = str(out_path)
+            product_files = pdf_engine.PRODUCT_FILES.get(int(nb_id), [(str(nb_id), "")])
+            for file_key, _ in product_files:
+                out_path = await asyncio.to_thread(
+                    pdf_engine.generate_file_pdf,
+                    order_code=order["order_code"],
+                    file_key=file_key,
+                    teacher_name=order["teacher_name"],
+                    series_name=order["series_name"],
+                    phone=order["phone"],
+                    watermark_text=order["watermark_text"],
+                    watermark_opacity=float(order["watermark_opacity"]),
+                )
+                output_files[file_key] = str(out_path)
         token = secrets.token_urlsafe(24)
         updated = database.approve_order(
             order_code=order_code,
@@ -217,7 +227,7 @@ app.mount(
 
 
 class PreviewRequest(BaseModel):
-    notebook_id: int = Field(..., ge=1, le=3)
+    notebook_id: int = Field(..., ge=1, le=9)
     teacher_name: str = Field(default=settings.DEFAULT_TEACHER_NAME, min_length=2, max_length=80)
     series_name: str = Field(default=settings.DEFAULT_SERIES_NAME, min_length=2, max_length=80)
     phone: str = Field(default=settings.DEFAULT_PHONE, min_length=6, max_length=30)
@@ -226,7 +236,7 @@ class PreviewRequest(BaseModel):
 
 
 class OrderCreateRequest(BaseModel):
-    notebook_id: Optional[int] = Field(default=None, ge=1, le=3)
+    notebook_id: Optional[int] = Field(default=None, ge=1, le=9)
     notebook_ids: Optional[list[int]] = Field(default=None)
     teacher_name: str = Field(default=settings.DEFAULT_TEACHER_NAME, min_length=2, max_length=80)
     series_name: str = Field(default=settings.DEFAULT_SERIES_NAME, min_length=2, max_length=80)
@@ -528,7 +538,11 @@ def _validate_download_order(order: Optional[dict]) -> dict:
     if not order or order["status"] != "approved":
         raise HTTPException(status_code=404, detail="رابط التحميل غير صالح أو غير مفعل")
 
-    bundle_count = max(1, len(order.get("notebook_ids") or [1]))
+    bundle_count = max(
+        1,
+        len(order.get("output_files") or {}),
+        len(order.get("notebook_ids") or [1]),
+    )
     allowed_hits = int(order["max_downloads"]) * bundle_count
     if order["download_count"] >= allowed_hits:
         raise HTTPException(
@@ -543,11 +557,11 @@ def _validate_download_order(order: Optional[dict]) -> dict:
     return order
 
 
-@app.get("/api/download/{token}/{notebook_id}")
-async def download_bundle_notebook(token: str, notebook_id: int):
+@app.get("/api/download/{token}/{file_key}")
+async def download_bundle_notebook(token: str, file_key: str):
     order = _validate_download_order(database.get_order_by_token(token))
     files_map = order.get("output_files") or {}
-    path_str = files_map.get(str(notebook_id))
+    path_str = files_map.get(file_key)
     if not path_str:
         raise HTTPException(status_code=404, detail="هذه المذكرة غير مشمولة في الطلب")
     pdf_path = Path(path_str)
@@ -555,7 +569,7 @@ async def download_bundle_notebook(token: str, notebook_id: int):
         raise HTTPException(status_code=404, detail="ملف المذكرة غير موجود على الخادم")
 
     database.increment_download_count(order["order_code"])
-    filename = f"سلسلة_المودة_الصف_{notebook_id}_{order['order_code']}.pdf"
+    filename = f"سلسلة_المودة_{file_key}_{order['order_code']}.pdf"
     return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=filename)
 
 

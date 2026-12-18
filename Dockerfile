@@ -9,6 +9,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY 1.pdf 2.pdf 3.pdf ./
+COPY new ./new
 COPY app ./app
 
 ARG PREBUILD_TEMPLATES=1

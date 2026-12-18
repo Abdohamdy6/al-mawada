@@ -34,6 +34,7 @@ def init_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS notebooks (
                 id INTEGER PRIMARY KEY,
+                category TEXT NOT NULL DEFAULT 'arabic',
                 title TEXT NOT NULL,
                 grade TEXT NOT NULL,
                 term TEXT NOT NULL,
@@ -88,6 +89,13 @@ def init_db() -> None:
             """
         )
 
+        nb_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(notebooks)").fetchall()
+        }
+        if "category" not in nb_cols:
+            conn.execute("ALTER TABLE notebooks ADD COLUMN category TEXT NOT NULL DEFAULT 'arabic'")
+
         # Safe migration for existing DB created before multi-notebook support
         cols = {
             row["name"]
@@ -101,16 +109,16 @@ def init_db() -> None:
         seed_rows = [
             (
                 1,
-                "المراجعة النهائية الشاملة في اللغة العربية",
+                "arabic",
+                "المراجعة الشاملة — لغة عربية",
                 "الصف الأول الإعدادي",
                 "الفصل الدراسي الأول 2026 / 2027",
                 93,
                 settings.PRICE_NOTEBOOK_1,
-                "نصوص الاستماع المقررة، القراءة والنصوص النثرية والشعرية، القطع النحوية وبنك الـ 100 سؤال، و15 نموذجاً امتحانياً شاملاً مع نموذج الإجابة المدمج.",
+                "شرح وتدريبات المنهج كامل + بنك 100 سؤال + 15 نموذجاً بالإجابة.",
                 json.dumps(
                     [
-                        "93 صفحة منسقة للطباعة وجهاً وظهرًا",
-                        "بنك 100 سؤال متنوع وشامل",
+                        "93 صفحة للطباعة وجهاً وظهرًا",
                         "15 نموذجاً امتحانياً بنموذج الإجابة",
                     ],
                     ensure_ascii=False,
@@ -120,17 +128,17 @@ def init_db() -> None:
             ),
             (
                 2,
-                "المراجعة النهائية الشاملة في اللغة العربية",
+                "arabic",
+                "المراجعة الشاملة — لغة عربية",
                 "الصف الثاني الإعدادي",
                 "الفصل الدراسي الأول 2026 / 2027",
                 133,
                 settings.PRICE_NOTEBOOK_2,
-                "نصوص الاستماع والقراءة والنص الشعري من كتاب الوزارة بفقرات مشكّلة، مع 15 سؤالاً متنوعاً على كل فقرة وبنوك نحو وإجابة شاملة.",
+                "نصوص كتاب الوزارة مشكّلة + 15 سؤالاً لكل فقرة + بنوك نحو وإجابة.",
                 json.dumps(
                     [
                         "133 صفحة بتشكيل كامل للنصوص",
-                        "15 سؤالاً متنوعاً على كل فقرة",
-                        "نموذج إجابة شامل ومرتب في نهاية المذكرة",
+                        "نموذج إجابة شامل في النهاية",
                     ],
                     ensure_ascii=False,
                 ),
@@ -139,22 +147,136 @@ def init_db() -> None:
             ),
             (
                 3,
-                "المراجعة النهائية الشاملة في اللغة العربية",
+                "arabic",
+                "المراجعة الشاملة — لغة عربية",
                 "الصف الثالث الإعدادي",
                 "الفصل الدراسي الأول 2026 / 2027",
                 138,
                 settings.PRICE_NOTEBOOK_3,
-                "تغطية الوحدات الثلاث كاملة، 300 سؤال اختياري، 15 اختبار وحدة، قسم النحو والإملاء الشامل، و10 نماذج نهائية بنظام البوكلت مع نموذج الإجابة النموذجي الشامل.",
+                "تغطية الوحدات + 300 سؤال + 10 نماذج بوكلت بالإجابة النموذجية.",
                 json.dumps(
                     [
-                        "138 صفحة وفق مواصفات الشهادة الإعدادية",
-                        "300 سؤال اختياري و10 نماذج بنظام البوكلت",
-                        "نموذج الإجابة النموذجي الشامل في نهاية المذكرة",
+                        "138 صفحة بمواصفات الشهادة الإعدادية",
+                        "10 نماذج بوكلت بنموذج الإجابة",
                     ],
                     ensure_ascii=False,
                 ),
                 "/media/static/nb_3_cover.jpg",
                 "/media/static/nb_3_inner.jpg",
+            ),
+            (
+                4,
+                "questions",
+                "باقة 1000 + 110 سؤال",
+                "الصف الأول الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                48,
+                50,
+                "ملفان معاً: بنك الـ 1000 سؤال الشامل + مذكرة الـ 110 سؤال نحو وإملاء بالإجابات.",
+                json.dumps(
+                    [
+                        "ملف 1000 سؤال (41 ص) + ملف 110 سؤال (7 ص)",
+                        "تشمل الملفين معاً بسعر 50 ج.م",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_4_cover.jpg",
+                "/media/static/nb_4_inner.jpg",
+            ),
+            (
+                5,
+                "questions",
+                "باقة 1000 + 110 سؤال",
+                "الصف الثاني الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                49,
+                50,
+                "ملفان معاً: بنك الـ 1000 سؤال الشامل + مذكرة الـ 110 سؤال نحو وإملاء بالإجابات.",
+                json.dumps(
+                    [
+                        "ملف 1000 سؤال (41 ص) + ملف 110 سؤال (8 ص)",
+                        "تشمل الملفين معاً بسعر 50 ج.م",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_5_cover.jpg",
+                "/media/static/nb_5_inner.jpg",
+            ),
+            (
+                6,
+                "questions",
+                "باقة 1000 + 110 سؤال",
+                "الصف الثالث الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                49,
+                50,
+                "ملفان معاً: بنك الـ 1000 سؤال الشامل + مذكرة الـ 110 سؤال نحو وإملاء بالإجابات.",
+                json.dumps(
+                    [
+                        "ملف 1000 سؤال (41 ص) + ملف 110 سؤال (8 ص)",
+                        "تشمل الملفين معاً بسعر 50 ج.م",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_6_cover.jpg",
+                "/media/static/nb_6_inner.jpg",
+            ),
+            (
+                7,
+                "religion",
+                "التربية الدينية الإسلامية",
+                "الصف الأول الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                51,
+                50,
+                "المذكرة الشاملة (س و ج) + 443 تدريباً + 5 امتحانات شاملة بالإجابات.",
+                json.dumps(
+                    [
+                        "51 صفحة للمنهج المطور كاملاً",
+                        "5 امتحانات شاملة بنماذج الإجابة",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_7_cover.jpg",
+                "/media/static/nb_7_inner.jpg",
+            ),
+            (
+                8,
+                "religion",
+                "التربية الدينية الإسلامية",
+                "الصف الثاني الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                51,
+                50,
+                "المذكرة الشاملة (س و ج) + 653 تدريباً + 5 امتحانات شاملة بالإجابات.",
+                json.dumps(
+                    [
+                        "51 صفحة للمنهج المطور كاملاً",
+                        "5 امتحانات شاملة بنماذج الإجابة",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_8_cover.jpg",
+                "/media/static/nb_8_inner.jpg",
+            ),
+            (
+                9,
+                "religion",
+                "التربية الدينية الإسلامية",
+                "الصف الثالث الإعدادي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                51,
+                50,
+                "المذكرة الشاملة (س و ج) + تدريبات بعد كل درس + 5 امتحانات بالإجابات.",
+                json.dumps(
+                    [
+                        "51 صفحة وفق مواصفات الشهادة الإعدادية",
+                        "5 امتحانات شاملة بنماذج الإجابة",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_9_cover.jpg",
+                "/media/static/nb_9_inner.jpg",
             ),
         ]
 
@@ -162,10 +284,11 @@ def init_db() -> None:
             conn.execute(
                 """
                 INSERT INTO notebooks (
-                    id, title, grade, term, pages_count, price,
+                    id, category, title, grade, term, pages_count, price,
                     description, highlights_json, cover_url, inner_url
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
+                    category = excluded.category,
                     title = excluded.title,
                     grade = excluded.grade,
                     term = excluded.term,
@@ -233,8 +356,9 @@ def calculate_order_amount(notebook_ids: list[int]) -> int:
     for nid in unique_ids:
         if nid not in all_nbs:
             raise ValueError(f"المذكرة رقم {nid} غير موجودة")
-    if len(unique_ids) == 3:
-        return settings.BUNDLE_3_PRICE
+    if {1, 2, 3}.issubset(unique_ids):
+        other_sum = sum(int(all_nbs[nid]["price"]) for nid in unique_ids if nid not in (1, 2, 3))
+        return settings.BUNDLE_3_PRICE + other_sum
     return sum(int(all_nbs[nid]["price"]) for nid in unique_ids)
 
 
@@ -310,7 +434,9 @@ def get_order_by_code(order_code: str) -> dict[str, Any] | None:
         d = _hydrate_order(r)
         all_nbs = {nb["id"]: nb for nb in list_notebooks()}
         d["selected_grades"] = [
-            all_nbs[nid]["grade"] for nid in d["notebook_ids"] if nid in all_nbs
+            f"{all_nbs[nid]['title']} ({all_nbs[nid]['grade']})"
+            for nid in d["notebook_ids"]
+            if nid in all_nbs
         ]
         return d
 
@@ -479,7 +605,7 @@ def set_order_status(order_code: str, status: str, admin_note: str | None = None
 def approve_order(
     order_code: str,
     download_token: str,
-    output_files: dict[int, str],
+    output_files: dict[str, str],
     admin_note: str = "تمت الموافقة وإصدار المذكرات",
 ) -> dict[str, Any] | None:
     now = datetime.now(timezone.utc)
@@ -560,7 +686,9 @@ def list_orders(limit: int = 50) -> list[dict[str, Any]]:
         for r in rows:
             d = _hydrate_order(r)
             d["selected_grades"] = [
-                all_nbs[nid]["grade"] for nid in d["notebook_ids"] if nid in all_nbs
+                f"{all_nbs[nid]['title']} ({all_nbs[nid]['grade']})"
+                for nid in d["notebook_ids"]
+                if nid in all_nbs
             ]
             out.append(d)
         return out

@@ -6,7 +6,6 @@ import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 import fitz
 from PIL import Image
@@ -15,6 +14,7 @@ from app.config import settings
 
 BASE_DIR = Path(__file__).resolve().parent
 WORKSPACE_ROOT = BASE_DIR.parent
+NEW_PDF_DIR = WORKSPACE_ROOT / "new"
 DATA_DIR = BASE_DIR / "data"
 FONTS_DIR = BASE_DIR / "fonts"
 TEMPLATES_DIR = DATA_DIR / "templates"
@@ -29,7 +29,11 @@ for _d in (TEMPLATES_DIR, STATIC_PREVIEWS_DIR, PREVIEWS_DIR, OUTPUTS_DIR, FONTS_
 def _resolve_font_archive() -> tuple[fitz.Archive, str, str, str]:
     """Use bundled Amiri + IBM Plex Sans Arabic TTFs when available, falling back to Windows Fonts."""
     if (FONTS_DIR / "Amiri-Bold.ttf").exists() and (FONTS_DIR / "IBMPlexSansArabic-Bold.ttf").exists():
-        reg = "IBMPlexSansArabic-Regular.ttf" if (FONTS_DIR / "IBMPlexSansArabic-Regular.ttf").exists() else "IBMPlexSansArabic-Bold.ttf"
+        reg = (
+            "IBMPlexSansArabic-Regular.ttf"
+            if (FONTS_DIR / "IBMPlexSansArabic-Regular.ttf").exists()
+            else "IBMPlexSansArabic-Bold.ttf"
+        )
         return fitz.Archive(str(FONTS_DIR)), "Amiri-Bold.ttf", "IBMPlexSansArabic-Bold.ttf", reg
 
     win_fonts = Path(r"C:\Windows\Fonts")
@@ -40,40 +44,128 @@ def _resolve_font_archive() -> tuple[fitz.Archive, str, str, str]:
 
 FONT_ARCHIVE, FONT_DISPLAY_NAME, FONT_BOLD_NAME, FONT_REG_NAME = _resolve_font_archive()
 
-SOURCE_PDFS = {
-    1: WORKSPACE_ROOT / "1.pdf",
-    2: WORKSPACE_ROOT / "2.pdf",
-    3: WORKSPACE_ROOT / "3.pdf",
+# All 12 source PDFs (kept strictly read-only on disk)
+PDF_SOURCES: dict[str, Path] = {
+    "1": WORKSPACE_ROOT / "1.pdf",
+    "2": WORKSPACE_ROOT / "2.pdf",
+    "3": WORKSPACE_ROOT / "3.pdf",
+    "q1000_1": NEW_PDF_DIR / "thousand 1.pdf",
+    "q1000_2": NEW_PDF_DIR / "thousand 2.pdf",
+    "q1000_3": NEW_PDF_DIR / "thousand 3.pdf",
+    "q110_1": NEW_PDF_DIR / "110-1.pdf",
+    "q110_2": NEW_PDF_DIR / "110-2.pdf",
+    "q110_3": NEW_PDF_DIR / "110-3.pdf",
+    "rel_1": NEW_PDF_DIR / "1 rel.pdf",
+    "rel_2": NEW_PDF_DIR / "2 rel.pdf",
+    "rel_3": NEW_PDF_DIR / "3 rel.pdf",
 }
 
-# Best 7 representative pages (0-based index, human label) for each notebook demo & live preview
-SHOWCASE_PAGES: dict[int, list[tuple[int, str]]] = {
+# Product catalog ID (1..9) -> list of (file_key, clean Arabic label for download buttons & filenames)
+PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
+    1: [("1", "مذكرة المراجعة الشاملة — الصف الأول الإعدادي")],
+    2: [("2", "مذكرة المراجعة الشاملة — الصف الثاني الإعدادي")],
+    3: [("3", "مذكرة المراجعة الشاملة — الصف الثالث الإعدادي")],
+    4: [
+        ("q1000_1", "مذكرة 1000 سؤال — الصف الأول الإعدادي"),
+        ("q110_1", "مذكرة 110 سؤال نحو وإملاء — الصف الأول الإعدادي"),
+    ],
+    5: [
+        ("q1000_2", "مذكرة 1000 سؤال — الصف الثاني الإعدادي"),
+        ("q110_2", "مذكرة 110 سؤال نحو وإملاء — الصف الثاني الإعدادي"),
+    ],
+    6: [
+        ("q1000_3", "مذكرة 1000 سؤال — الصف الثالث الإعدادي"),
+        ("q110_3", "مذكرة 110 سؤال نحو وإملاء — الصف الثالث الإعدادي"),
+    ],
+    7: [("rel_1", "مذكرة التربية الدينية — الصف الأول الإعدادي")],
+    8: [("rel_2", "مذكرة التربية الدينية — الصف الثاني الإعدادي")],
+    9: [("rel_3", "مذكرة التربية الدينية — الصف الثالث الإعدادي")],
+}
+
+ALL_PRODUCT_IDS: tuple[int, ...] = tuple(PRODUCT_FILES.keys())
+
+# Best 7 representative pages per product: (file_key, 0-based page_index, human label)
+SHOWCASE_FILE_PAGES: dict[int, list[tuple[str, int, str]]] = {
     1: [
-        (0, "الغلاف الخارجي"),
-        (3, "نص الاستماع المقرر"),
-        (23, "النص الشعري وتطبيقاته"),
-        (42, "القطع النحوية التطبيقية"),
-        (48, "بنك 100 سؤال نحو وإملاء"),
-        (52, "نموذج امتحاني شامل"),
-        (82, "نموذج الإجابة الشامل"),
+        ("1", 0, "الغلاف الخارجي"),
+        ("1", 3, "نص الاستماع المقرر"),
+        ("1", 23, "النص الشعري وتطبيقاته"),
+        ("1", 42, "القطع النحوية التطبيقية"),
+        ("1", 48, "بنك 100 سؤال نحو وإملاء"),
+        ("1", 52, "نموذج امتحاني شامل"),
+        ("1", 82, "نموذج الإجابة الشامل"),
     ],
     2: [
-        (0, "الغلاف الخارجي"),
-        (1, "الوحدة الأولى"),
-        (4, "درس القراءة"),
-        (32, "النص الشعري"),
-        (77, "بنك 100 سؤال نحو"),
-        (95, "نموذج امتحاني شامل"),
-        (108, "نموذج الإجابة الشامل"),
+        ("2", 0, "الغلاف الخارجي"),
+        ("2", 1, "الوحدة الأولى"),
+        ("2", 4, "درس القراءة"),
+        ("2", 32, "النص الشعري"),
+        ("2", 77, "بنك 100 سؤال نحو"),
+        ("2", 95, "نموذج امتحاني شامل"),
+        ("2", 108, "نموذج الإجابة الشامل"),
     ],
     3: [
-        (0, "الغلاف الخارجي"),
-        (2, "درس القراءة المقرر"),
-        (18, "اختبار الوحدة الأولى"),
-        (85, "قواعد المشتقات الستة"),
-        (93, "بنك 100 سؤال نحو"),
-        (101, "نموذج البوكلت الشامل"),
-        (118, "نموذج الإجابة الشامل"),
+        ("3", 0, "الغلاف الخارجي"),
+        ("3", 2, "درس القراءة المقرر"),
+        ("3", 18, "اختبار الوحدة الأولى"),
+        ("3", 85, "قواعد المشتقات الستة"),
+        ("3", 93, "بنك 100 سؤال نحو"),
+        ("3", 101, "نموذج البوكلت الشامل"),
+        ("3", 118, "نموذج الإجابة الشامل"),
+    ],
+    4: [
+        ("q1000_1", 0, "غلاف مذكرة 1000 سؤال"),
+        ("q1000_1", 1, "أسئلة الوحدة الأولى"),
+        ("q1000_1", 14, "أسئلة الوحدة الثانية"),
+        ("q1000_1", 28, "أسئلة النحو التطبيقي"),
+        ("q1000_1", 40, "الإملاء والكتابة"),
+        ("q110_1", 0, "غلاف مذكرة 110 سؤال"),
+        ("q110_1", 2, "تدريبات النحو والإملاء"),
+    ],
+    5: [
+        ("q1000_2", 0, "غلاف مذكرة 1000 سؤال"),
+        ("q1000_2", 1, "أسئلة الوحدة الأولى"),
+        ("q1000_2", 14, "أسئلة الوحدة الثانية"),
+        ("q1000_2", 28, "أسئلة النحو التطبيقي"),
+        ("q1000_2", 40, "القواعد الإملائية والكتابة"),
+        ("q110_2", 0, "غلاف مذكرة 110 سؤال"),
+        ("q110_2", 2, "تدريبات النحو والإملاء"),
+    ],
+    6: [
+        ("q1000_3", 0, "غلاف مذكرة 1000 سؤال"),
+        ("q1000_3", 1, "أسئلة الوحدة الأولى"),
+        ("q1000_3", 14, "أسئلة الوحدة الثانية"),
+        ("q1000_3", 28, "أسئلة النحو والصرف"),
+        ("q1000_3", 40, "القواعد الإملائية"),
+        ("q110_3", 0, "غلاف مذكرة 110 سؤال"),
+        ("q110_3", 2, "تدريبات النحو والإملاء"),
+    ],
+    7: [
+        ("rel_1", 0, "الغلاف وفهرس المنهج"),
+        ("rel_1", 1, "الدرس الأول (عقيدة)"),
+        ("rel_1", 2, "شواهد وتدريبات الدرس"),
+        ("rel_1", 14, "قسم القرآن والتجويد"),
+        ("rel_1", 27, "العبادات والسير"),
+        ("rel_1", 39, "امتحان شامل"),
+        ("rel_1", 50, "نموذج الإجابة"),
+    ],
+    8: [
+        ("rel_2", 0, "الغلاف وفهرس المنهج"),
+        ("rel_2", 1, "الدرس الأول (عقيدة)"),
+        ("rel_2", 2, "تدريبات الدرس الأول"),
+        ("rel_2", 14, "قسم القرآن والتجويد"),
+        ("rel_2", 27, "العبادات والسير"),
+        ("rel_2", 39, "امتحان شامل"),
+        ("rel_2", 50, "نموذج الإجابة"),
+    ],
+    9: [
+        ("rel_3", 0, "الغلاف وفهرس المنهج"),
+        ("rel_3", 1, "الدرس الأول (عقيدة)"),
+        ("rel_3", 2, "تدريبات الدرس الأول"),
+        ("rel_3", 14, "قسم القرآن والتجويد"),
+        ("rel_3", 27, "العبادات والسير"),
+        ("rel_3", 39, "امتحان شامل"),
+        ("rel_3", 50, "نموذج الإجابة"),
     ],
 }
 
@@ -109,6 +201,13 @@ BRAND_KEYWORDS = (
     "01004984782",
     "إلى طلاب سلسلة مريم",
     "لى طالب سلسلة مريم",
+    "أسماء عادل",
+    "محمد فكري",
+    "01007183535",
+    "سلسلة المودة",
+    "حمدي مريم",
+    "01090301110",
+    "ألا انهض وسر",
 )
 
 _TASHKEEL_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
@@ -121,6 +220,25 @@ def _norm_ar(text: str) -> str:
 def _has_brand(text: str) -> bool:
     norm = _norm_ar(text)
     return any(_norm_ar(kw) in norm for kw in BRAND_KEYWORDS)
+
+
+def _span_is_brand(stxt: str) -> bool:
+    n = _norm_ar(stxt).strip(" —|/•:«»()[]-")
+    return _has_brand(stxt) or n in (
+        "الأستاذ",
+        "الستاذ",
+        "استاذ",
+        "أستاذ",
+        "الأستاذة",
+        "أستاذة",
+        "إعداد",
+        "عداد",
+        "للتواصل",
+        "وتنسيق",
+        "إعداد وتنسيق",
+        "ت",
+        "أ",
+    )
 
 
 _CM_OR_TM_RE = re.compile(
@@ -206,125 +324,338 @@ def _apply_redactions_safe(page: fitz.Page, rects: list[fitz.Rect]) -> None:
     )
 
 
-def _redact_cover_and_inner(doc: fitz.Document, notebook_id: int) -> None:
+def _draw_q1000_vector_cover(doc: fitz.Document, file_key: str) -> None:
+    """Replace the heavy bitmap cover of thousand 1/2/3 with a sharp editorial vector A4 cover."""
+    grade_labels = {
+        "q1000_1": "الصف الأول الإعدادي",
+        "q1000_2": "الصف الثاني الإعدادي",
+        "q1000_3": "الصف الثالث الإعدادي — الشهادة الإعدادية",
+    }
+    grade_label = grade_labels[file_key]
+
+    doc.delete_page(0)
+    page = doc.new_page(0, width=595, height=842)
+
+    paper = (0.980, 0.969, 0.949)
+    sand = (0.949, 0.925, 0.882)
+    green = (0.106, 0.263, 0.196)
+    brass = (0.690, 0.490, 0.231)
+    white = (1.0, 1.0, 1.0)
+
+    # Background + outer editorial frame
+    page.draw_rect(fitz.Rect(0, 0, 595, 842), color=None, fill=paper)
+    page.draw_rect(fitz.Rect(22, 22, 573, 820), color=green, fill=None, width=2.4)
+    page.draw_rect(fitz.Rect(28, 28, 567, 814), color=brass, fill=None, width=0.9)
+
+    # Corner accents
+    for cx, cy in ((28, 28), (567, 28), (28, 814), (567, 814)):
+        page.draw_circle(fitz.Point(cx, cy), 4.5, color=green, fill=brass, width=0.8)
+
+    # Top series banner card (left empty for dynamic {series_name})
+    page.draw_rect(fitz.Rect(95, 50, 500, 120), color=brass, fill=green, width=1.6, radius=0.14)
+
+    # Clean academic motto ribbon
+    page.draw_rect(fitz.Rect(105, 136, 490, 170), color=brass, fill=sand, width=0.9, radius=0.22)
+
+    # Center medallion card
+    page.draw_rect(fitz.Rect(58, 198, 537, 560), color=green, fill=white, width=1.8, radius=0.04)
+    page.draw_rect(fitz.Rect(64, 204, 531, 554), color=brass, fill=None, width=0.8, radius=0.03)
+
+    # Brass top pill inside center card
+    page.draw_rect(fitz.Rect(150, 226, 445, 258), color=None, fill=brass, radius=0.25)
+
+    # Dark green grade pill inside center card
+    page.draw_rect(fitz.Rect(105, 398, 490, 446), color=brass, fill=green, width=1.1, radius=0.22)
+
+    # Bottom teacher + phone card (left clean for dynamic stamping)
+    page.draw_rect(fitz.Rect(85, 646, 510, 776), color=brass, fill=green, width=1.6, radius=0.12)
+    page.draw_rect(fitz.Rect(155, 728, 440, 762), color=brass, fill=white, width=1.0, radius=0.24)
+
+    css = f"""
+    @font-face {{ font-family: 'ArDisplay'; src: url('{FONT_DISPLAY_NAME}'); }}
+    @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+    @font-face {{ font-family: 'ArReg'; src: url('{FONT_REG_NAME}'); }}
+    body {{ margin: 0; padding: 0; direction: rtl; text-align: center; font-family: 'ArBold', sans-serif; }}
+    """
+    page.insert_htmlbox(
+        fitz.Rect(115, 141, 480, 166),
+        '<div style="font-family:\'ArBold\';font-size:11pt;color:#1B4332;">نَحْوَ تَفَوُّقٍ دَائِمٍ وَدَرَجَةٍ نِهَائِيَّةٍ فِي اللُّغَةِ الْعَرَبِيَّةِ</div>',
+        css=css,
+        archive=FONT_ARCHIVE,
+    )
+    page.insert_htmlbox(
+        fitz.Rect(155, 231, 440, 255),
+        '<div style="font-family:\'ArBold\';font-size:11.5pt;color:#FFFFFF;">بنك الأسئلة الشامل — لغة عربية</div>',
+        css=css,
+        archive=FONT_ARCHIVE,
+    )
+    page.insert_htmlbox(
+        fitz.Rect(75, 272, 520, 386),
+        '<div style="font-family:\'ArDisplay\';font-size:35pt;color:#1B4332;line-height:1.25;">مذكرة الـ ١٠٠٠ سؤال</div>'
+        '<div style="font-family:\'ArBold\';font-size:16.5pt;color:#1F1C18;margin-top:6px;">أسئلة موضوعية وتطبيقية شاملة على كل درس</div>',
+        css=css,
+        archive=FONT_ARCHIVE,
+    )
+    page.insert_htmlbox(
+        fitz.Rect(115, 405, 480, 442),
+        f'<div style="font-family:\'ArBold\';font-size:15.5pt;color:#F4D35E;">{grade_label}</div>',
+        css=css,
+        archive=FONT_ARCHIVE,
+    )
+    page.insert_htmlbox(
+        fitz.Rect(80, 464, 515, 542),
+        '<div style="font-family:\'ArBold\';font-size:12pt;color:#5E564C;line-height:1.6;">'
+        'الفصل الدراسي الأول ٢٠٢٦ / ٢٠٢٧ — كتاب الوزارة وكتاب التقييمات'
+        '<br><span style="color:#1B4332;">الاستماع • القراءة والنصوص • النحو والإملاء والتعبير</span>'
+        '</div>',
+        css=css,
+        archive=FONT_ARCHIVE,
+    )
+
+
+def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
     p0 = doc[0]
     cover_rects: list[fitz.Rect] = []
-    if notebook_id == 1:
+    if file_key == "1":
         cover_rects = [
-            fitz.Rect(95, 48, 500, 93),    # القائد في اللغة العربية (keep المنهج الجديد المطور at y~94..120)
-            fitz.Rect(95, 684, 500, 749),  # إعداد الأستاذ / محمد بكر + معلم اللغة العربية
-            fitz.Rect(172, 751, 424, 787), # للتواصل والاستفسار: 01224962466
+            fitz.Rect(95, 48, 500, 93),
+            fitz.Rect(95, 684, 500, 749),
+            fitz.Rect(172, 751, 424, 787),
         ]
-    elif notebook_id == 2:
+    elif file_key == "2":
         cover_rects = [
             fitz.Rect(170, 212, 425, 282),
             fitz.Rect(145, 530, 450, 620),
         ]
-    elif notebook_id == 3:
+    elif file_key == "3":
         cover_rects = [
-            fitz.Rect(178, 46, 417, 108),   # سلسلة أيلن / الفصيح in top blue pill
-            fitz.Rect(145, 654, 450, 752),  # إعداد + اسم الأستاذ + للتواصل والاستفسار
+            fitz.Rect(178, 46, 417, 108),
+            fitz.Rect(145, 654, 450, 752),
         ]
+    elif file_key.startswith("rel_"):
+        cover_rects = [fitz.Rect(90, 52, 505, 102)]
+        if file_key == "rel_1":
+            cover_rects.append(fitz.Rect(60, 706, 534, 735))
+        elif file_key == "rel_2":
+            cover_rects.append(fitz.Rect(60, 694, 534, 723))
+        else:
+            cover_rects.append(fitz.Rect(60, 708, 534, 737))
+    elif file_key in ("q110_1", "q110_2"):
+        y_off = 10 if file_key == "q110_2" else 0
+        cover_rects = [fitz.Rect(165, 542 + y_off, 430, 608 + y_off)]
+    elif file_key == "q110_3":
+        cover_rects = [fitz.Rect(150, 496, 445, 566)]
+
     _apply_redactions_safe(p0, cover_rects)
+
+    if file_key.startswith("q1000_"):
+        _draw_q1000_vector_cover(doc, file_key)
 
     for pi in range(1, len(doc)):
         page = doc[pi]
         rects: list[fitz.Rect] = []
 
-        if notebook_id == 1:
+        if file_key == "1":
             if pi == 1:
                 rects.append(fitz.Rect(30, 764, 565, 818))
                 rects.append(fitz.Rect(175, 548, 420, 582))
             else:
                 rects.append(fitz.Rect(95, 814, 500, 841))
-        elif notebook_id == 2:
+        elif file_key == "2":
             rects.append(fitz.Rect(14, 813, 345, 840))
-        elif notebook_id == 3:
+        elif file_key == "3":
             rects.append(fitz.Rect(15, 813, 580, 841))
             if pi == 118:
-                # Clean the entire green header banner on answer-key page 119 so we restamp it cleanly
                 rects.append(fitz.Rect(40, 26, 555, 85))
+        elif file_key.startswith("rel_"):
+            # Keep left page counter (x < 130); redact right/center footer branding + poem
+            rects.append(fitz.Rect(132, 794, 565, 823))
+            if pi == 48:
+                # Top line of answer-key banner without touching line 2 ("نماذج الإجابة...")
+                rects.append(fitz.Rect(240, 44, 548, 60.0))
+            elif pi == len(doc) - 1:
+                y_start = {"rel_1": 572.2, "rel_2": 654.6, "rel_3": 670.4}[file_key]
+                rects.append(fitz.Rect(48, y_start, 548, y_start + 54))
+        elif file_key.startswith("q1000_"):
+            # Top-right brand in header bar (y=13..31, x>=398)
+            rects.append(fitz.Rect(398, 12, 574, 31))
+            # Bottom footer: redact ONLY actual footer lines (y >= 797 with brand/poem), never Q50 text!
+            for b in page.get_text("dict")["blocks"]:
+                if b["type"] != 0:
+                    continue
+                for l in b["lines"]:
+                    if abs(l["dir"][1]) > 0.1:
+                        continue
+                    ly0 = l["bbox"][1]
+                    if ly0 < 796:
+                        continue
+                    ltxt = "".join(s["text"] for s in l["spans"])
+                    if _has_brand(ltxt) or "التقييمات" in ltxt or "من 40" in ltxt or "من ٤٠" in ltxt:
+                        lb = l["bbox"]
+                        rects.append(fitz.Rect(lb[0] - 2, lb[1], lb[2] + 2, lb[3]))
+        elif file_key in ("q110_1", "q110_2"):
+            # Top-left teacher/phone (x<230, y<29) + bottom-right teacher/phone (x>340, y>810)
+            rects.append(fitz.Rect(28, 6, 232, 28))
+            rects.append(fitz.Rect(340, 810, 568, 834))
+        elif file_key == "q110_3":
+            rects.append(fitz.Rect(40, 808, 555, 836))
+            # Clean header branding on p.2 (e.g., 01007183535 • أ/ أسماء عادل) while keeping grade title
+            if pi == 1:
+                for b in page.get_text("dict")["blocks"]:
+                    if b["type"] != 0:
+                        continue
+                    for l in b["lines"]:
+                        if abs(l["dir"][1]) > 0.1 or l["bbox"][1] > 65:
+                            continue
+                        ltxt = "".join(s["text"] for s in l["spans"])
+                        if _has_brand(ltxt):
+                            for s in l["spans"]:
+                                if _span_is_brand(s["text"]) or s["bbox"][0] < 405:
+                                    sb = s["bbox"]
+                                    rects.append(fitz.Rect(sb[0] - 1, sb[1], sb[2] + 1, sb[3]))
 
-        blocks = page.get_text("dict")["blocks"]
-        for b in blocks:
-            if b["type"] != 0:
-                continue
-            for l in b["lines"]:
-                if abs(l["dir"][1]) > 0.1:
+        # Span-level keyword fallback guard strictly within header/footer zones
+        if file_key in ("1", "2", "3"):
+            blocks = page.get_text("dict")["blocks"]
+            for b in blocks:
+                if b["type"] != 0:
                     continue
-                ly0, ly1 = l["bbox"][1], l["bbox"][3]
-                line_txt = "".join(s["text"] for s in l["spans"])
-                is_header_or_footer = ly0 < 92 or ly1 > 760
-                is_1pdf_end_banner = notebook_id == 1 and pi == len(doc) - 1 and 615 < ly0 < 710
-                if not (is_header_or_footer or is_1pdf_end_banner):
-                    continue
-                if not _has_brand(line_txt):
-                    continue
-
-                # Check span by span if line mixes curriculum + branding
-                def _span_is_brand(stxt: str) -> bool:
-                    n = _norm_ar(stxt).strip(" —|/•:«»()")
-                    return _has_brand(stxt) or n in (
-                        "الأستاذ", "الستاذ", "استاذ", "أستاذ",
-                        "الأستاذة", "أستاذة", "إعداد", "عداد", "للتواصل",
+                for l in b["lines"]:
+                    if abs(l["dir"][1]) > 0.1:
+                        continue
+                    ly0, ly1 = l["bbox"][1], l["bbox"][3]
+                    line_txt = "".join(s["text"] for s in l["spans"])
+                    is_header_or_footer = ly0 < 92 or ly1 > 760
+                    is_1pdf_end_banner = file_key == "1" and pi == len(doc) - 1 and 615 < ly0 < 710
+                    if not (is_header_or_footer or is_1pdf_end_banner):
+                        continue
+                    if not _has_brand(line_txt):
+                        continue
+                    has_non_brand_span = any(
+                        not _span_is_brand(s["text"]) and len(_norm_ar(s["text"])) > 6
+                        for s in l["spans"]
                     )
-
-                has_non_brand_span = any(
-                    not _span_is_brand(s["text"]) and len(_norm_ar(s["text"])) > 6
-                    for s in l["spans"]
-                )
-                if has_non_brand_span:
-                    for s in l["spans"]:
-                        if _span_is_brand(s["text"]):
-                            sb = s["bbox"]
-                            rects.append(fitz.Rect(sb[0] - 2, sb[1], sb[2] + 2, sb[3]))
-                else:
-                    lb = l["bbox"]
-                    rects.append(fitz.Rect(lb[0] - 2, lb[1], lb[2] + 2, lb[3]))
+                    if has_non_brand_span:
+                        for s in l["spans"]:
+                            if _span_is_brand(s["text"]):
+                                sb = s["bbox"]
+                                rects.append(fitz.Rect(sb[0] - 2, sb[1], sb[2] + 2, sb[3]))
+                    else:
+                        lb = l["bbox"]
+                        rects.append(fitz.Rect(lb[0] - 2, lb[1], lb[2] + 2, lb[3]))
 
         _apply_redactions_safe(page, rects)
 
 
-def ensure_clean_template(notebook_id: int) -> Path:
-    if notebook_id not in SOURCE_PDFS:
-        raise ValueError(f"Unknown notebook_id: {notebook_id}")
-    src = SOURCE_PDFS[notebook_id]
-    dst = TEMPLATES_DIR / f"{notebook_id}_clean.pdf"
+def ensure_clean_file_template(file_key: str) -> Path:
+    if file_key not in PDF_SOURCES:
+        raise ValueError(f"Unknown file_key: {file_key}")
+    src = PDF_SOURCES[file_key]
+    dst = TEMPLATES_DIR / f"{file_key}_clean.pdf"
     if dst.exists() and dst.stat().st_size > 100_000:
         return dst
 
     doc = fitz.open(src)
     _strip_diagonal_watermarks(doc)
-    _redact_cover_and_inner(doc, notebook_id)
+    _redact_cover_and_inner(doc, file_key)
     doc.save(dst, deflate=True, garbage=3)
     doc.close()
     return dst
 
 
-def ensure_preview_template(notebook_id: int) -> tuple[Path, int]:
-    """Build (if missing) a tiny 7-page clean template for ultra-fast live previews."""
-    full_tpl = ensure_clean_template(notebook_id)
-    with fitz.open(full_tpl) as full_doc:
-        total_pages = len(full_doc)
+def ensure_clean_template(notebook_id: int) -> Path:
+    """Backward-compatible helper for single-file notebook_id 1..3 or first file of a product."""
+    first_key = PRODUCT_FILES[notebook_id][0][0]
+    return ensure_clean_file_template(first_key)
 
-    preview_tpl = TEMPLATES_DIR / f"{notebook_id}_preview.pdf"
+
+def ensure_product_preview_template(notebook_id: int) -> tuple[Path, list[tuple[str, int, int, str]]]:
+    """
+    Build (if missing) a tiny 7-page clean preview PDF for product `notebook_id`,
+    preserving each page's `(file_key, 1_based_page_num, file_total_pages, label)` metadata.
+    """
+    showcase = SHOWCASE_FILE_PAGES[notebook_id]
+    meta: list[tuple[str, int, int, str]] = []
+    totals: dict[str, int] = {}
+
+    for fk, _, _ in showcase:
+        if fk not in totals:
+            clean_p = ensure_clean_file_template(fk)
+            with fitz.open(clean_p) as d:
+                totals[fk] = len(d)
+
+    for fk, p_idx, label in showcase:
+        t = totals[fk]
+        safe_idx = min(p_idx, t - 1)
+        meta.append((fk, safe_idx + 1, t, label))
+
+    preview_tpl = TEMPLATES_DIR / f"prod_{notebook_id}_preview.pdf"
     if preview_tpl.exists() and preview_tpl.stat().st_size > 10_000:
-        return preview_tpl, total_pages
+        with fitz.open(preview_tpl) as existing:
+            if len(existing) == len(meta):
+                return preview_tpl, meta
 
-    showcase = SHOWCASE_PAGES.get(notebook_id, [(i, f"صفحة {i + 1}") for i in range(7)])
-    indices = [p_idx for p_idx, _ in showcase if 0 <= p_idx < total_pages]
-    doc = fitz.open(full_tpl)
-    doc.select(indices)
-    doc.save(preview_tpl, deflate=True, garbage=4)
-    doc.close()
-    return preview_tpl, total_pages
+    merged = fitz.open()
+    opened: dict[str, fitz.Document] = {}
+    try:
+        for fk, orig_num, _, _ in meta:
+            if fk not in opened:
+                opened[fk] = fitz.open(ensure_clean_file_template(fk))
+            p_idx = orig_num - 1
+            merged.insert_pdf(opened[fk], from_page=p_idx, to_page=p_idx)
+        merged.save(preview_tpl, deflate=True, garbage=4)
+    finally:
+        merged.close()
+        for d in opened.values():
+            d.close()
+
+    return preview_tpl, meta
 
 
 def prebuild_all_templates() -> None:
-    """Pre-build clean templates, tiny preview templates, and static showcase JPEGs (used in Dockerfile)."""
-    for nb_id in (1, 2, 3):
-        ensure_preview_template(nb_id)
+    """Pre-build all clean templates, 7-page preview templates, and static showcase JPEGs."""
+    for fk in PDF_SOURCES:
+        ensure_clean_file_template(fk)
+    for nb_id in ALL_PRODUCT_IDS:
+        ensure_product_preview_template(nb_id)
     ensure_static_previews(force=False)
+
+
+_AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+_LTR_PHONE_RE = re.compile(r"(?:\+\s*)?[٠-٩]+(?:[\s\-][٠-٩]+)*")
+
+
+def _html_escape(s: str) -> str:
+    return (
+        s.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+
+
+def _to_arabic_digits(text: str) -> str:
+    return text.translate(_AR_DIGITS)
+
+
+def _format_phone_html(phone: str) -> str:
+    """Convert digits to Eastern Arabic-Indic and isolate LTR order inside RTL contexts."""
+    cleaned = _to_arabic_digits(phone.strip())
+    if not cleaned:
+        return ""
+    return f"\u202d{_html_escape(cleaned)}\u202c"
+
+
+def _format_mixed_rtl_html(text: str) -> str:
+    """Convert digits to Arabic-Indic while keeping multi-part numbers/phones unscrambled."""
+    escaped = _html_escape(_to_arabic_digits(text.strip()))
+    return _LTR_PHONE_RE.sub(lambda m: f"\u202d{m.group(0)}\u202c", escaped)
+
+
+def _format_prep_label(teacher_name: str) -> str:
+    t = teacher_name.strip()
+    if t.startswith("إعداد"):
+        return t
+    return f"إعداد {t}"
 
 
 def _make_watermark_png(text: str, opacity: float) -> bytes:
@@ -431,46 +762,9 @@ def _make_preview_badge_png() -> bytes:
     return pix.tobytes("png")
 
 
-_AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
-_LTR_PHONE_RE = re.compile(r"(?:\+\s*)?[٠-٩]+(?:[\s\-][٠-٩]+)*")
-
-
-def _html_escape(s: str) -> str:
-    return (
-        s.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-    )
-
-
-def _to_arabic_digits(text: str) -> str:
-    return text.translate(_AR_DIGITS)
-
-
-def _format_phone_html(phone: str) -> str:
-    """Convert digits to Eastern Arabic-Indic and isolate LTR order inside RTL contexts."""
-    cleaned = _to_arabic_digits(phone.strip())
-    if not cleaned:
-        return ""
-    return f"\u202d{_html_escape(cleaned)}\u202c"
-
-
-def _format_mixed_rtl_html(text: str) -> str:
-    """Convert digits to Arabic-Indic while keeping multi-part numbers/phones unscrambled."""
-    escaped = _html_escape(_to_arabic_digits(text.strip()))
-    return _LTR_PHONE_RE.sub(lambda m: f"\u202d{m.group(0)}\u202c", escaped)
-
-
-def _format_prep_label(teacher_name: str) -> str:
-    t = teacher_name.strip()
-    if t.startswith("إعداد"):
-        return t
-    return f"إعداد {t}"
-
-
-def _stamp_cover(
+def _stamp_file_cover(
     page: fitz.Page,
-    notebook_id: int,
+    file_key: str,
     series_name: str,
     teacher_name: str,
     phone: str,
@@ -490,15 +784,13 @@ def _stamp_cover(
     }}
     """
 
-    if notebook_id == 1:
-        # Top navy box: [82.2..513.1], center_x=297.6
+    if file_key == "1":
         page.insert_htmlbox(
             fitz.Rect(100, 48, 495, 96),
             f'<div style="font-family:\'ArDisplay\';font-size:28pt;color:#F4D35E;line-height:1.3;">{s_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-        # Bottom navy box: [51.0..544.3], center_x=297.6
         page.insert_htmlbox(
             fitz.Rect(100, 688, 495, 747),
             f'<div style="font-family:\'ArBold\';font-size:17.5pt;color:#F4D35E;line-height:1.3;">{t_prep_esc}</div>'
@@ -506,22 +798,19 @@ def _stamp_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-        # Gold pill: [168.9, 751.4, 426.4, 787.4], center_x=297.6
         page.insert_htmlbox(
             fitz.Rect(175, 757, 420, 784),
             f'<div style="font-family:\'ArBold\';font-size:11.5pt;color:#0B1C30;line-height:1.45;">للتواصل والاستفسار: {p_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-    elif notebook_id == 2:
-        # Crimson pill: [161.4, 217.9, 433.7, 279.4], center_x=297.5
+    elif file_key == "2":
         page.insert_htmlbox(
             fitz.Rect(166, 222, 429, 277),
             f'<div style="font-family:\'ArDisplay\';font-size:28pt;color:#FFFFFF;line-height:1.35;">{s_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-        # White card: [108.9, 528.4, 486.2, 628.9], center_x=297.5
         page.insert_htmlbox(
             fitz.Rect(118, 540, 477, 622),
             f'<div style="font-family:\'ArBold\';font-size:18.5pt;color:#0F2970;line-height:1.4;">{t_prep_esc}</div>'
@@ -529,15 +818,13 @@ def _stamp_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-    elif notebook_id == 3:
-        # Top blue pill: [178.4, 42.0, 416.6, 111.3], center_x=297.5
+    elif file_key == "3":
         page.insert_htmlbox(
             fitz.Rect(184, 52, 411, 105),
             f'<div style="font-family:\'ArDisplay\';font-size:26pt;color:#FFFFFF;line-height:1.35;">{s_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-        # Bottom dark teal card: [60.0, 644.8, 535.0, 769.9], center_x=297.5
         page.insert_htmlbox(
             fitz.Rect(88, 652, 507, 715),
             f'<div style="font-family:\'ArReg\';font-size:11pt;color:#F3D98B;line-height:1.25;">إعداد</div>'
@@ -545,18 +832,70 @@ def _stamp_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-        # Outlined phone pill: [169.6, 718.6, 425.4, 752.9], center_x=297.5
         page.insert_htmlbox(
             fitz.Rect(174, 723, 421, 750),
             f'<div style="font-family:\'ArBold\';font-size:11.5pt;color:#FFFFFF;line-height:1.45;">للتواصل والاستفسار: {p_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
         )
+    elif file_key.startswith("rel_"):
+        page.insert_htmlbox(
+            fitz.Rect(70, 56, 525, 98),
+            f'<div style="font-family:\'ArDisplay\';font-size:22pt;color:#FFFFFF;line-height:1.35;">{s_esc} في التربية الدينية الإسلامية</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        y_top = 708 if file_key == "rel_1" else (696 if file_key == "rel_2" else 710)
+        page.insert_htmlbox(
+            fitz.Rect(68, y_top, 528, y_top + 25),
+            f'<div style="font-family:\'ArBold\';font-size:11.5pt;color:#14532D;line-height:1.4;">'
+            f'إعداد وتنسيق: {t_raw_esc} &nbsp;&nbsp;|&nbsp;&nbsp; للتواصل: {p_esc}'
+            f'</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key.startswith("q1000_"):
+        page.insert_htmlbox(
+            fitz.Rect(105, 58, 490, 114),
+            f'<div style="font-family:\'ArDisplay\';font-size:28pt;color:#F4D35E;line-height:1.35;">{s_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(95, 654, 500, 722),
+            f'<div style="font-family:\'ArBold\';font-size:18pt;color:#F4D35E;line-height:1.3;">{t_prep_esc}</div>'
+            f'<div style="font-family:\'ArReg\';font-size:10.5pt;color:#FFFFFF;margin-top:3px;">معلم اللغة العربية</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(160, 735, 435, 761),
+            f'<div style="font-family:\'ArBold\';font-size:12pt;color:#1B4332;line-height:1.35;">للتواصل والاستفسار: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key in ("q110_1", "q110_2"):
+        y_off = 10 if file_key == "q110_2" else 0
+        page.insert_htmlbox(
+            fitz.Rect(145, 545 + y_off, 450, 608 + y_off),
+            f'<div style="font-family:\'ArBold\';font-size:15.5pt;color:#0F2970;line-height:1.35;">{t_prep_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:13pt;color:#991B1B;margin-top:4px;line-height:1.3;">للتواصل: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "q110_3":
+        page.insert_htmlbox(
+            fitz.Rect(120, 502, 475, 562),
+            f'<div style="font-family:\'ArBold\';font-size:16.5pt;color:#FFFFFF;line-height:1.35;">{t_prep_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:14pt;color:#F4D35E;margin-top:4px;line-height:1.3;">للتواصل: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
 
 
-def _stamp_inner_page(
+def _stamp_file_inner(
     page: fitz.Page,
-    notebook_id: int,
+    file_key: str,
     page_num: int,
     total_pages: int,
     series_name: str,
@@ -576,14 +915,14 @@ def _stamp_inner_page(
     footer_bytes, footer_xref = footer_img
 
     pw, ph = page.rect.width, page.rect.height
-    if not (notebook_id == 1 and page_num == 2):
+    if not (file_key == "1" and page_num == 2):
         wm_rect = fitz.Rect(pw * 0.14, ph * 0.25, pw * 0.86, ph * 0.72)
         if wm_xref:
             page.insert_image(wm_rect, xref=wm_xref, overlay=True, keep_proportion=True)
         else:
             wm_xref = page.insert_image(wm_rect, stream=wm_bytes, overlay=True, keep_proportion=True)
 
-    if notebook_id == 1 and page_num == 2:
+    if file_key == "1" and page_num == 2:
         css = f"""
         @font-face {{ font-family: 'ArDisplay'; src: url('{FONT_DISPLAY_NAME}'); }}
         @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
@@ -616,14 +955,74 @@ def _stamp_inner_page(
             css=css,
             archive=FONT_ARCHIVE,
         )
-    elif notebook_id == 2:
+    elif file_key == "2":
         f_rect = fitz.Rect(16, 815, 344, 836)
         if footer_xref:
             page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
         else:
             footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+    elif file_key.startswith("rel_"):
+        if page_num == 49 or page_num == total_pages:
+            css_rel = f"""
+            @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+            body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+            """
+            if page_num == 49:
+                grade_short = {"rel_1": "الصف الأول الإعدادي", "rel_2": "الصف الثاني الإعدادي", "rel_3": "الصف الثالث الإعدادي"}[file_key]
+                page.insert_htmlbox(
+                    fitz.Rect(160, 44, 546, 61),
+                    f'<div style="font-size:10pt;color:#E2E8F0;text-align:right;line-height:1.2;">{s_esc} — التربية الدينية الإسلامية ({grade_short})</div>',
+                    css=css_rel,
+                    archive=FONT_ARCHIVE,
+                )
+            elif page_num == total_pages:
+                y_start = {"rel_1": 572.5, "rel_2": 655.0, "rel_3": 670.8}[file_key]
+                page.insert_htmlbox(
+                    fitz.Rect(50, y_start, 545, y_start + 52),
+                    f'<div style="text-align:center;line-height:1.55;">'
+                    f'<div style="font-size:10pt;color:#1F1C18;">شاملة أسئلة الشواهد والتدريبات المنهجية + ٥ امتحانات شاملة بإجاباتها النموذجية</div>'
+                    f'<div style="font-size:10.5pt;color:#14532D;">{s_esc} &nbsp;—&nbsp; {t_prep_esc} &nbsp;—&nbsp; ت: {p_esc}</div>'
+                    f'</div>',
+                    css=css_rel,
+                    archive=FONT_ARCHIVE,
+                )
+        f_rect = fitz.Rect(138, 797, 560, 819)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+    elif file_key.startswith("q1000_"):
+        css_hdr = f"""
+        @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+        body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+        """
+        page.insert_htmlbox(
+            fitz.Rect(402, 13, 570, 30),
+            f'<div style="font-size:9pt;color:#15365C;text-align:right;line-height:1.25;">{s_esc}</div>',
+            css=css_hdr,
+            archive=FONT_ARCHIVE,
+        )
+        f_rect = fitz.Rect(110, 809, 568, 829)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+
+        page.insert_text(
+            fitz.Point(28, 823),
+            f"{page_num} / {total_pages}",
+            fontname="helv",
+            fontsize=8.8,
+            color=(0.106, 0.263, 0.196),
+        )
+    elif file_key in ("q110_1", "q110_2"):
+        f_rect = fitz.Rect(140, 811, 564, 832)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
     else:
-        if notebook_id == 3 and page_num == 119:
+        if file_key == "3" and page_num == 119:
             css = f"""
             @font-face {{ font-family: 'ArDisplay'; src: url('{FONT_DISPLAY_NAME}'); }}
             @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
@@ -641,15 +1040,14 @@ def _stamp_inner_page(
                 archive=FONT_ARCHIVE,
             )
 
-        # Fast shared footer PNG on right/center + crisp ASCII page counter (e.g. "53 / 93") on left
-        f_rect = fitz.Rect(110, 816, 555, 837)
+        f_rect = fitz.Rect(110, 813 if file_key == "q110_3" else 816, 555, 834 if file_key == "q110_3" else 837)
         if footer_xref:
             page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
         else:
             footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
 
         page.insert_text(
-            fitz.Point(45, 830),
+            fitz.Point(45, 827 if file_key == "q110_3" else 830),
             f"{page_num} / {total_pages}",
             fontname="helv",
             fontsize=9.2,
@@ -667,8 +1065,22 @@ def _stamp_inner_page(
     return wm_xref, footer_xref, badge_xref
 
 
-def customize_pages(
-    notebook_id: int,
+def _build_footer_png_for_file(file_key: str, series_name: str, teacher_name: str, phone: str) -> bytes:
+    if file_key == "2":
+        footer_text = f"{series_name.strip()} | {teacher_name.strip()} | {phone.strip()}"
+        return _make_footer_png(footer_text, "#15365C", 328, 21, align="left", font_size_pt=8.8)
+    if file_key.startswith("rel_"):
+        footer_text = f"{series_name.strip()}  |  {_format_prep_label(teacher_name)}  |  ت: {phone.strip()}"
+        return _make_footer_png(footer_text, "#14532D", 422, 22, align="right", font_size_pt=8.8)
+    if file_key in ("q110_1", "q110_2"):
+        footer_text = f"{series_name.strip()}  |  {_format_prep_label(teacher_name)}  |  {phone.strip()}"
+        return _make_footer_png(footer_text, "#15365C", 424, 21, align="right", font_size_pt=8.8)
+    footer_text = f"{series_name.strip()}  |  {_format_prep_label(teacher_name)}  |  {phone.strip()}"
+    return _make_footer_png(footer_text, "#1B4332", 445, 21, align="center", font_size_pt=9.0)
+
+
+def customize_file_pages(
+    file_key: str,
     teacher_name: str,
     series_name: str,
     phone: str,
@@ -676,34 +1088,21 @@ def customize_pages(
     watermark_opacity: float = 0.14,
     page_indices: list[int] | None = None,
     is_preview: bool = False,
-    use_preview_template: bool = False,
 ) -> tuple[fitz.Document, int]:
-    """Customize either full document, selected indices, or the tiny prebuilt 7-page preview template."""
-    if use_preview_template:
-        tpl_path, total_pages = ensure_preview_template(notebook_id)
-        doc = fitz.open(tpl_path)
-        showcase = SHOWCASE_PAGES.get(notebook_id, [(i, f"صفحة {i + 1}") for i in range(len(doc))])
-        orig_page_nums = [p_idx + 1 for p_idx, _ in showcase[:len(doc)]]
-    else:
-        tpl_path = ensure_clean_template(notebook_id)
-        doc = fitz.open(tpl_path)
-        total_pages = len(doc)
+    """Customize a single PDF file template (`1`, `q1000_1`, `q110_1`, `rel_1`, etc.)."""
+    tpl_path = ensure_clean_file_template(file_key)
+    doc = fitz.open(tpl_path)
+    total_pages = len(doc)
 
-        if page_indices is not None:
-            valid_indices = [i for i in page_indices if 0 <= i < total_pages]
-            orig_page_nums = [i + 1 for i in valid_indices]
-            doc.select(valid_indices)
-        else:
-            orig_page_nums = list(range(1, total_pages + 1))
+    if page_indices is not None:
+        valid_indices = [i for i in page_indices if 0 <= i < total_pages]
+        orig_page_nums = [i + 1 for i in valid_indices]
+        doc.select(valid_indices)
+    else:
+        orig_page_nums = list(range(1, total_pages + 1))
 
     wm_png = _make_watermark_png(watermark_text, watermark_opacity)
-    if notebook_id == 2:
-        footer_text = f"{series_name.strip()} | {teacher_name.strip()} | {phone.strip()}"
-        footer_png = _make_footer_png(footer_text, "#15365C", 328, 21, align="left", font_size_pt=8.8)
-    else:
-        footer_text = f"{series_name.strip()}  |  {_format_prep_label(teacher_name)}  |  {phone.strip()}"
-        footer_png = _make_footer_png(footer_text, "#1B4332", 445, 21, align="center", font_size_pt=9.0)
-
+    footer_png = _build_footer_png_for_file(file_key, series_name, teacher_name, phone)
     badge_png = _make_preview_badge_png() if is_preview else None
 
     wm_xref: int | None = None
@@ -712,11 +1111,11 @@ def customize_pages(
 
     for idx, orig_num in enumerate(orig_page_nums):
         if orig_num == 1:
-            _stamp_cover(doc[idx], notebook_id, series_name, teacher_name, phone)
+            _stamp_file_cover(doc[idx], file_key, series_name, teacher_name, phone)
         else:
-            wm_xref, footer_xref, badge_xref = _stamp_inner_page(
+            wm_xref, footer_xref, badge_xref = _stamp_file_inner(
                 doc[idx],
-                notebook_id=notebook_id,
+                file_key=file_key,
                 page_num=orig_num,
                 total_pages=total_pages,
                 series_name=series_name,
@@ -731,26 +1130,26 @@ def customize_pages(
 
 
 def get_static_demo_pages(notebook_id: int) -> list[dict[str, str]]:
-    items = SHOWCASE_PAGES.get(notebook_id, [])
+    items = SHOWCASE_FILE_PAGES.get(notebook_id, [])
     return [
         {
             "url": f"/media/static/nb_{notebook_id}_demo_{i + 1}.jpg",
             "label": label,
             "page_num": str(page_idx + 1),
         }
-        for i, (page_idx, label) in enumerate(items)
+        for i, (_, page_idx, label) in enumerate(items)
     ]
 
 
 def ensure_static_previews(force: bool = False) -> None:
-    """Generate the 7 showcase demo pages per notebook using default teacher branding."""
+    """Generate the 7 showcase demo pages per product (1..9) using default teacher branding."""
     default_teacher = settings.DEFAULT_TEACHER_NAME
     default_series = settings.DEFAULT_SERIES_NAME
     default_phone = settings.DEFAULT_PHONE
     default_wm = f"{default_series} — {default_teacher} — {default_phone}"
 
-    for nb_id in (1, 2, 3):
-        showcase = SHOWCASE_PAGES[nb_id]
+    for nb_id in ALL_PRODUCT_IDS:
+        showcase = SHOWCASE_FILE_PAGES[nb_id]
         expected_files = [
             STATIC_PREVIEWS_DIR / f"nb_{nb_id}_demo_{i + 1}.jpg"
             for i in range(len(showcase))
@@ -761,23 +1160,38 @@ def ensure_static_previews(force: bool = False) -> None:
         if not force and cover_thumb.exists() and inner_thumb.exists() and all(p.exists() for p in expected_files):
             continue
 
-        indices = [p_idx for p_idx, _ in showcase]
-        doc, _ = customize_pages(
-            notebook_id=nb_id,
-            teacher_name=default_teacher,
-            series_name=default_series,
-            phone=default_phone,
-            watermark_text=default_wm,
-            watermark_opacity=0.14,
-            page_indices=indices,
-            is_preview=False,
-        )
-        for i, out_file in enumerate(expected_files):
-            doc[i].get_pixmap(dpi=135).save(out_file, jpg_quality=86)
-        # Keep cover & sample inner shortcuts synced with default branding
-        doc[0].get_pixmap(dpi=130).save(cover_thumb, jpg_quality=85)
-        doc[min(2, len(doc) - 1)].get_pixmap(dpi=130).save(inner_thumb, jpg_quality=85)
-        doc.close()
+        # Render each showcase page from its clean file template
+        per_file_pages: dict[str, list[tuple[int, int]]] = {}
+        for out_idx, (fk, page_idx, _) in enumerate(showcase):
+            per_file_pages.setdefault(fk, []).append((out_idx, page_idx))
+
+        rendered_imgs: dict[int, fitz.Pixmap] = {}
+        for fk, pairs in per_file_pages.items():
+            indices = [p_idx for _, p_idx in pairs]
+            doc, _ = customize_file_pages(
+                file_key=fk,
+                teacher_name=default_teacher,
+                series_name=default_series,
+                phone=default_phone,
+                watermark_text=default_wm,
+                watermark_opacity=0.14,
+                page_indices=indices,
+                is_preview=False,
+            )
+            for local_i, (out_idx, _) in enumerate(pairs):
+                if local_i < len(doc):
+                    rendered_imgs[out_idx] = doc[local_i].get_pixmap(dpi=135)
+            doc.close()
+
+        for out_idx, out_file in enumerate(expected_files):
+            pix = rendered_imgs.get(out_idx)
+            if pix:
+                pix.save(out_file, jpg_quality=86)
+        if 0 in rendered_imgs:
+            rendered_imgs[0].save(cover_thumb, jpg_quality=85)
+        inner_pick = min(2, len(expected_files) - 1)
+        if inner_pick in rendered_imgs:
+            rendered_imgs[inner_pick].save(inner_thumb, jpg_quality=85)
 
 
 @dataclass
@@ -789,7 +1203,7 @@ class PreviewResult:
     elapsed_ms: int
 
 
-def generate_preview_images(
+def generate_product_preview(
     notebook_id: int,
     teacher_name: str,
     series_name: str,
@@ -797,36 +1211,58 @@ def generate_preview_images(
     watermark_text: str,
     watermark_opacity: float = 0.14,
 ) -> PreviewResult:
+    """Fast live customized 7-page preview using the prebuilt `prod_{id}_preview.pdf`."""
     t0 = time.perf_counter()
-    showcase = SHOWCASE_PAGES.get(notebook_id, [(i, f"صفحة {i + 1}") for i in range(7)])
+    preview_tpl, meta = ensure_product_preview_template(notebook_id)
+    doc = fitz.open(preview_tpl)
 
-    doc, total_pages = customize_pages(
-        notebook_id=notebook_id,
-        teacher_name=teacher_name,
-        series_name=series_name,
-        phone=phone,
-        watermark_text=watermark_text,
-        watermark_opacity=watermark_opacity,
-        is_preview=True,
-        use_preview_template=True,
-    )
+    wm_png = _make_watermark_png(watermark_text, watermark_opacity)
+    badge_png = _make_preview_badge_png()
+    footer_cache: dict[str, bytes] = {}
+    wm_xref: int | None = None
+    badge_xref: int | None = None
 
     preview_id = uuid.uuid4().hex[:12]
     out_dir = PREVIEWS_DIR / preview_id
     out_dir.mkdir(parents=True, exist_ok=True)
 
     pages_meta: list[dict[str, str]] = []
-    for idx, (orig_idx, label) in enumerate(showcase):
+    # Sum total pages across distinct source files of this product
+    seen_totals: dict[str, int] = {}
+    for fk, _, f_total, _ in meta:
+        seen_totals[fk] = f_total
+    combined_total_pages = sum(seen_totals.values())
+
+    for idx, (fk, orig_num, f_total, label) in enumerate(meta):
         if idx >= len(doc):
             break
+        page = doc[idx]
+        if orig_num == 1:
+            _stamp_file_cover(page, fk, series_name, teacher_name, phone)
+        else:
+            if fk not in footer_cache:
+                footer_cache[fk] = _build_footer_png_for_file(fk, series_name, teacher_name, phone)
+            # Reuse wm_xref and badge_xref across pages; stamp fresh footer if file_key varies
+            wm_xref, _, badge_xref = _stamp_file_inner(
+                page,
+                file_key=fk,
+                page_num=orig_num,
+                total_pages=f_total,
+                series_name=series_name,
+                teacher_name=teacher_name,
+                phone=phone,
+                wm_img=(wm_png, wm_xref),
+                footer_img=(footer_cache[fk], None),
+                badge_img=(badge_png, badge_xref),
+            )
+
         img_name = f"page_{idx + 1}.jpg"
-        pix = doc[idx].get_pixmap(dpi=96)
-        pix.save(out_dir / img_name, jpg_quality=80)
+        page.get_pixmap(dpi=96).save(out_dir / img_name, jpg_quality=80)
         pages_meta.append(
             {
                 "url": f"/media/previews/{preview_id}/{img_name}",
                 "label": label,
-                "page_num": str(orig_idx + 1),
+                "page_num": str(orig_num),
             }
         )
 
@@ -835,10 +1271,54 @@ def generate_preview_images(
     return PreviewResult(
         preview_id=preview_id,
         pages=pages_meta,
-        total_pages=total_pages,
+        total_pages=combined_total_pages,
         preview_pages=len(pages_meta),
         elapsed_ms=elapsed_ms,
     )
+
+
+def generate_preview_images(
+    notebook_id: int,
+    teacher_name: str,
+    series_name: str,
+    phone: str,
+    watermark_text: str,
+    watermark_opacity: float = 0.14,
+) -> PreviewResult:
+    return generate_product_preview(
+        notebook_id=notebook_id,
+        teacher_name=teacher_name,
+        series_name=series_name,
+        phone=phone,
+        watermark_text=watermark_text,
+        watermark_opacity=watermark_opacity,
+    )
+
+
+def generate_file_pdf(
+    order_code: str,
+    file_key: str,
+    teacher_name: str,
+    series_name: str,
+    phone: str,
+    watermark_text: str,
+    watermark_opacity: float = 0.14,
+) -> Path:
+    doc, _ = customize_file_pages(
+        file_key=file_key,
+        teacher_name=teacher_name,
+        series_name=series_name,
+        phone=phone,
+        watermark_text=watermark_text,
+        watermark_opacity=watermark_opacity,
+        page_indices=None,
+        is_preview=False,
+    )
+    out_path = OUTPUTS_DIR / f"{order_code}_{file_key}.pdf"
+    doc.subset_fonts()
+    doc.save(out_path, deflate=True, garbage=3)
+    doc.close()
+    return out_path
 
 
 def generate_full_pdf(
@@ -850,21 +1330,13 @@ def generate_full_pdf(
     watermark_text: str,
     watermark_opacity: float = 0.14,
 ) -> Path:
-    doc, _ = customize_pages(
-        notebook_id=notebook_id,
+    first_key = PRODUCT_FILES[notebook_id][0][0]
+    return generate_file_pdf(
+        order_code=order_code,
+        file_key=first_key,
         teacher_name=teacher_name,
         series_name=series_name,
         phone=phone,
         watermark_text=watermark_text,
         watermark_opacity=watermark_opacity,
-        page_indices=None,
-        is_preview=False,
     )
-    out_path = OUTPUTS_DIR / f"{order_code}_nb{notebook_id}.pdf"
-    try:
-        doc.subset_fonts()
-    except Exception:
-        pass
-    doc.save(out_path, deflate=False, garbage=1)
-    doc.close()
-    return out_path

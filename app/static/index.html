@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="tokens.css?v=5">
-  <link rel="stylesheet" href="base.css?v=5">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="tokens.css?v=6">
+  <link rel="stylesheet" href="base.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <header class="site-header">
@@ -66,22 +66,41 @@
     <section id="wizardStep1" class="section-band section-band-tinted wizard-step is-active">
       <div class="container">
         <div class="section-head">
-          <h2>الخطوة 1: اختر المذكرات التي تريدها</h2>
-          <p>يمكنك تصفح 7 صفحات مجانية من كل مذكرة أولاً، ثم اختيار صف واحد أو أكثر قبل الضغط على «التالي».</p>
+          <h2>الخطوة 1: اختر المذكرات المطلوبة</h2>
+          <p>تصفح الأقسام، عاين 7 صفحات مجانية من أي مذكرة، واختر ما يناسبك من قسم واحد أو أكثر.</p>
         </div>
 
-        <div class="special-offer-strip">
+        <div id="categoryTabs" class="category-tabs" role="tablist" aria-label="أقسام المذكرات">
+          <button type="button" class="category-tab is-active" role="tab" aria-selected="true" data-category="arabic">
+            <span>المراجعة الشاملة</span>
+            <span class="tab-badge hidden-block" data-badge-cat="arabic">0</span>
+          </button>
+          <button type="button" class="category-tab" role="tab" aria-selected="false" data-category="questions">
+            <span>1000 + 110 سؤال</span>
+            <span class="tab-badge hidden-block" data-badge-cat="questions">0</span>
+          </button>
+          <button type="button" class="category-tab" role="tab" aria-selected="false" data-category="religion">
+            <span>التربية الدينية</span>
+            <span class="tab-badge hidden-block" data-badge-cat="religion">0</span>
+          </button>
+        </div>
+
+        <div id="specialOfferStrip" class="special-offer-strip">
           <div class="special-offer-inner">
             <div class="special-offer-text">
-              <span>عرض خاص: اشترِ الـ 3 مذكرات معاً بـ 280 ج.م</span>
+              <span>عرض خاص: الـ 3 مذكرات معاً بـ 280 ج.م</span>
               <span class="offer-old-price">بدلاً من 300 ج.م</span>
             </div>
             <button type="button" id="topAddBundleBtn" class="btn btn-secondary">+ إضافة الثلاث مذكرات معاً</button>
           </div>
-          <div class="bundle-status-row">
-            <strong id="bundleSummaryTitle">لم تختر أي مذكرة بعد</strong>
-            <span class="bundle-sub" id="bundleSummarySub">اضغط على «+ اختيار هذه المذكرة» أسفل أي صف، أو اختر الثلاث معاً بـ 280 ج.م.</span>
+        </div>
+
+        <div id="selectedChipsBar" class="selected-chips-bar hidden-block">
+          <div class="selected-chips-head">
+            <strong id="selectedChipsTitle">المختار في سلتك:</strong>
+            <span id="selectedChipsTotal" class="price-figure">0 ج.م</span>
           </div>
+          <div id="selectedChipsList" class="selected-chips-list"></div>
         </div>
 
         <div id="catalogGrid" class="catalog-grid"></div>
@@ -420,7 +439,7 @@
     </div>
   </footer>
 
-  <script src="config.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="config.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
