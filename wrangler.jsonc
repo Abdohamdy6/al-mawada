@@ -9,15 +9,5 @@
   },
   "vars": {
     "BACKEND_ORIGIN": "https://al-mawada.onrender.com"
-  },
-  "routes": [
-    {
-      "pattern": "almawada.online",
-      "custom_domain": true
-    },
-    {
-      "pattern": "www.almawada.online",
-      "custom_domain": true
-    }
-  ]
+  }
 }

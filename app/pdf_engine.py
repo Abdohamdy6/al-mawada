@@ -301,6 +301,32 @@ def ensure_clean_template(notebook_id: int) -> Path:
     return dst
 
 
+def ensure_preview_template(notebook_id: int) -> tuple[Path, int]:
+    """Build (if missing) a tiny 7-page clean template for ultra-fast live previews."""
+    full_tpl = ensure_clean_template(notebook_id)
+    with fitz.open(full_tpl) as full_doc:
+        total_pages = len(full_doc)
+
+    preview_tpl = TEMPLATES_DIR / f"{notebook_id}_preview.pdf"
+    if preview_tpl.exists() and preview_tpl.stat().st_size > 10_000:
+        return preview_tpl, total_pages
+
+    showcase = SHOWCASE_PAGES.get(notebook_id, [(i, f"صفحة {i + 1}") for i in range(7)])
+    indices = [p_idx for p_idx, _ in showcase if 0 <= p_idx < total_pages]
+    doc = fitz.open(full_tpl)
+    doc.select(indices)
+    doc.save(preview_tpl, deflate=True, garbage=4)
+    doc.close()
+    return preview_tpl, total_pages
+
+
+def prebuild_all_templates() -> None:
+    """Pre-build clean templates, tiny preview templates, and static showcase JPEGs (used in Dockerfile)."""
+    for nb_id in (1, 2, 3):
+        ensure_preview_template(nb_id)
+    ensure_static_previews(force=False)
+
+
 def _make_watermark_png(text: str, opacity: float) -> bytes:
     clean_text = (text or settings.DEFAULT_SERIES_NAME).strip()
     temp_doc = fitz.open()
@@ -336,7 +362,7 @@ def _make_watermark_png(text: str, opacity: float) -> bytes:
         css=css,
         archive=FONT_ARCHIVE,
     )
-    pix = tp.get_pixmap(dpi=180, alpha=True)
+    pix = tp.get_pixmap(dpi=140, alpha=True)
     temp_doc.close()
 
     img = Image.frombytes("RGBA", (pix.width, pix.height), pix.samples)
@@ -353,6 +379,56 @@ def _make_watermark_png(text: str, opacity: float) -> bytes:
     buf = io.BytesIO()
     final_img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
+
+
+def _make_footer_png(
+    text: str,
+    color_hex: str,
+    width_pt: float,
+    height_pt: float,
+    align: str = "center",
+    font_size_pt: float = 8.8,
+) -> bytes:
+    """Render crisp high-DPI Arabic footer text once as a transparent PNG for instant reuse across all pages."""
+    temp_doc = fitz.open()
+    tp = temp_doc.new_page(width=width_pt, height=height_pt)
+    css = f"""
+    @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+    body {{
+        margin: 0; padding: 0; direction: rtl; text-align: {align};
+        font-family: 'ArBold', sans-serif; color: {color_hex};
+        line-height: 1.3;
+    }}
+    """
+    tp.insert_htmlbox(
+        fitz.Rect(0, 1, width_pt, height_pt),
+        f'<div style="font-size:{font_size_pt}pt;">{_html_escape(text)}</div>',
+        css=css,
+        archive=FONT_ARCHIVE,
+    )
+    pix = tp.get_pixmap(dpi=220, alpha=True)
+    temp_doc.close()
+    return pix.tobytes("png")
+
+
+def _make_preview_badge_png() -> bytes:
+    """Render the preview corner badge once as a crisp PNG."""
+    temp_doc = fitz.open()
+    w, h = 200, 24
+    tp = temp_doc.new_page(width=w, height=h)
+    css = f"""
+    @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+    body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+    """
+    tp.insert_htmlbox(
+        fitz.Rect(1, 1, w - 1, h - 1),
+        '<div style="font-size:8.6pt;color:#9B2226;background:#FAF7F2;border:1px solid #9B2226;padding:2px 6px;border-radius:4px;text-align:center;">نسخة معاينة — سلسلة المودة</div>',
+        css=css,
+        archive=FONT_ARCHIVE,
+    )
+    pix = tp.get_pixmap(dpi=160, alpha=True)
+    temp_doc.close()
+    return pix.tobytes("png")
 
 
 def _html_escape(s: str) -> str:
@@ -464,27 +540,34 @@ def _stamp_inner_page(
     series_name: str,
     teacher_name: str,
     phone: str,
-    wm_png: bytes,
-    is_preview: bool = False,
-) -> None:
+    wm_img: tuple[bytes, int | None],
+    footer_img: tuple[bytes, int | None],
+    badge_img: tuple[bytes, int | None] | None = None,
+) -> tuple[int | None, int | None, int | None]:
+    """Stamp watermark, footer, and optional preview badge reusing shared PDF image XRefs."""
     s_esc = _html_escape(series_name)
     t_esc = _html_escape(teacher_name.strip())
     t_prep_esc = _html_escape(_format_prep_label(teacher_name))
     p_esc = _html_escape(phone)
 
-    css = f"""
-    @font-face {{ font-family: 'ArDisplay'; src: url('{FONT_DISPLAY_NAME}'); }}
-    @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
-    @font-face {{ font-family: 'ArReg'; src: url('{FONT_REG_NAME}'); }}
-    body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArReg', sans-serif; }}
-    """
+    wm_bytes, wm_xref = wm_img
+    footer_bytes, footer_xref = footer_img
 
     pw, ph = page.rect.width, page.rect.height
     if not (notebook_id == 1 and page_num == 2):
         wm_rect = fitz.Rect(pw * 0.14, ph * 0.25, pw * 0.86, ph * 0.72)
-        page.insert_image(wm_rect, stream=wm_png, overlay=True, keep_proportion=True)
+        if wm_xref:
+            page.insert_image(wm_rect, xref=wm_xref, overlay=True, keep_proportion=True)
+        else:
+            wm_xref = page.insert_image(wm_rect, stream=wm_bytes, overlay=True, keep_proportion=True)
 
     if notebook_id == 1 and page_num == 2:
+        css = f"""
+        @font-face {{ font-family: 'ArDisplay'; src: url('{FONT_DISPLAY_NAME}'); }}
+        @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+        @font-face {{ font-family: 'ArReg'; src: url('{FONT_REG_NAME}'); }}
+        body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArReg', sans-serif; }}
+        """
         page.insert_htmlbox(
             fitz.Rect(195, 554, 400, 578),
             f'<div style="font-family:\'ArBold\';font-size:10.5pt;color:#F6D57A;text-align:center;line-height:1.15;">إلى طلاب {s_esc}...</div>',
@@ -512,48 +595,54 @@ def _stamp_inner_page(
             archive=FONT_ARCHIVE,
         )
     elif notebook_id == 2:
-        page.insert_htmlbox(
-            fitz.Rect(16, 815, 344, 837),
-            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#15365C;text-align:left;line-height:1.35;">{s_esc} | {t_esc} | {p_esc}</div>',
-            css=css,
-            archive=FONT_ARCHIVE,
-        )
-    elif notebook_id == 3 and page_num == 119:
-        page.insert_htmlbox(
-            fitz.Rect(45, 28, 550, 85),
-            f'<div style="text-align:center;line-height:1.25;">'
-            f'<div style="font-family:\'ArBold\';font-size:9.5pt;color:#F3D98B;">{s_esc} — الشهادة الإعدادية (الصف الثالث الإعدادي)</div>'
-            f'<div style="font-family:\'ArDisplay\';font-size:16.5pt;color:#FFFFFF;margin-top:1px;">نموذج الإجابة النموذجي الشامل للمراجعة النهائية</div>'
-            f'<div style="font-family:\'ArReg\';font-size:9pt;color:#E2E8F0;margin-top:2px;">الفصل الدراسي الأول 2026 / 2027 &nbsp;|&nbsp; {t_prep_esc} &nbsp;|&nbsp; {p_esc}</div>'
-            f'</div>',
-            css=css,
-            archive=FONT_ARCHIVE,
-        )
-        page.insert_htmlbox(
-            fitz.Rect(45, 816, 550, 837),
-            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#1B4332;text-align:center;line-height:1.35;">'
-            f'{s_esc} &nbsp;|&nbsp; {t_prep_esc} &nbsp;|&nbsp; {p_esc} &nbsp;|&nbsp; صفحة {page_num} من {total_pages}'
-            f'</div>',
-            css=css,
-            archive=FONT_ARCHIVE,
-        )
+        f_rect = fitz.Rect(16, 815, 344, 836)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
     else:
-        page.insert_htmlbox(
-            fitz.Rect(45, 816, 550, 837),
-            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#1B4332;text-align:center;line-height:1.35;">'
-            f'{s_esc} &nbsp;|&nbsp; {t_prep_esc} &nbsp;|&nbsp; {p_esc} &nbsp;|&nbsp; صفحة {page_num} من {total_pages}'
-            f'</div>',
-            css=css,
-            archive=FONT_ARCHIVE,
+        if notebook_id == 3 and page_num == 119:
+            css = f"""
+            @font-face {{ font-family: 'ArDisplay'; src: url('{FONT_DISPLAY_NAME}'); }}
+            @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+            @font-face {{ font-family: 'ArReg'; src: url('{FONT_REG_NAME}'); }}
+            body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArReg', sans-serif; }}
+            """
+            page.insert_htmlbox(
+                fitz.Rect(45, 28, 550, 85),
+                f'<div style="text-align:center;line-height:1.25;">'
+                f'<div style="font-family:\'ArBold\';font-size:9.5pt;color:#F3D98B;">{s_esc} — الشهادة الإعدادية (الصف الثالث الإعدادي)</div>'
+                f'<div style="font-family:\'ArDisplay\';font-size:16.5pt;color:#FFFFFF;margin-top:1px;">نموذج الإجابة النموذجي الشامل للمراجعة النهائية</div>'
+                f'<div style="font-family:\'ArReg\';font-size:9pt;color:#E2E8F0;margin-top:2px;">الفصل الدراسي الأول 2026 / 2027 &nbsp;|&nbsp; {t_prep_esc} &nbsp;|&nbsp; {p_esc}</div>'
+                f'</div>',
+                css=css,
+                archive=FONT_ARCHIVE,
+            )
+
+        # Fast shared footer PNG on right/center + crisp ASCII page counter (e.g. "53 / 93") on left
+        f_rect = fitz.Rect(110, 816, 555, 837)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+
+        page.insert_text(
+            fitz.Point(45, 830),
+            f"{page_num} / {total_pages}",
+            fontname="helv",
+            fontsize=9.2,
+            color=(0.106, 0.263, 0.196),
         )
 
-    if is_preview:
-        page.insert_htmlbox(
-            fitz.Rect(16, 10, 215, 33),
-            '<div style="font-family:\'ArBold\';font-size:8.8pt;color:#9B2226;background:#FAF7F2;border:1px solid #9B2226;padding:2px 6px;border-radius:4px;text-align:center;">نسخة معاينة — سلسلة المودة</div>',
-            css=css,
-            archive=FONT_ARCHIVE,
-        )
+    badge_xref = badge_img[1] if badge_img else None
+    if badge_img is not None:
+        b_rect = fitz.Rect(16, 10, 216, 34)
+        if badge_xref:
+            page.insert_image(b_rect, xref=badge_xref, overlay=True, keep_proportion=True)
+        else:
+            badge_xref = page.insert_image(b_rect, stream=badge_img[0], overlay=True, keep_proportion=True)
+
+    return wm_xref, footer_xref, badge_xref
 
 
 def customize_pages(
@@ -565,26 +654,45 @@ def customize_pages(
     watermark_opacity: float = 0.14,
     page_indices: list[int] | None = None,
     is_preview: bool = False,
+    use_preview_template: bool = False,
 ) -> tuple[fitz.Document, int]:
-    """Customize either full document or selected showcase page indices."""
-    tpl_path = ensure_clean_template(notebook_id)
-    doc = fitz.open(tpl_path)
-    total_pages = len(doc)
-
-    if page_indices is not None:
-        valid_indices = [i for i in page_indices if 0 <= i < total_pages]
-        orig_page_nums = [i + 1 for i in valid_indices]
-        doc.select(valid_indices)
+    """Customize either full document, selected indices, or the tiny prebuilt 7-page preview template."""
+    if use_preview_template:
+        tpl_path, total_pages = ensure_preview_template(notebook_id)
+        doc = fitz.open(tpl_path)
+        showcase = SHOWCASE_PAGES.get(notebook_id, [(i, f"صفحة {i + 1}") for i in range(len(doc))])
+        orig_page_nums = [p_idx + 1 for p_idx, _ in showcase[:len(doc)]]
     else:
-        orig_page_nums = list(range(1, total_pages + 1))
+        tpl_path = ensure_clean_template(notebook_id)
+        doc = fitz.open(tpl_path)
+        total_pages = len(doc)
+
+        if page_indices is not None:
+            valid_indices = [i for i in page_indices if 0 <= i < total_pages]
+            orig_page_nums = [i + 1 for i in valid_indices]
+            doc.select(valid_indices)
+        else:
+            orig_page_nums = list(range(1, total_pages + 1))
 
     wm_png = _make_watermark_png(watermark_text, watermark_opacity)
+    if notebook_id == 2:
+        footer_text = f"{series_name.strip()} | {teacher_name.strip()} | {phone.strip()}"
+        footer_png = _make_footer_png(footer_text, "#15365C", 328, 21, align="left", font_size_pt=8.8)
+    else:
+        footer_text = f"{series_name.strip()}  |  {_format_prep_label(teacher_name)}  |  {phone.strip()}"
+        footer_png = _make_footer_png(footer_text, "#1B4332", 445, 21, align="center", font_size_pt=9.0)
+
+    badge_png = _make_preview_badge_png() if is_preview else None
+
+    wm_xref: int | None = None
+    footer_xref: int | None = None
+    badge_xref: int | None = None
 
     for idx, orig_num in enumerate(orig_page_nums):
         if orig_num == 1:
             _stamp_cover(doc[idx], notebook_id, series_name, teacher_name, phone)
         else:
-            _stamp_inner_page(
+            wm_xref, footer_xref, badge_xref = _stamp_inner_page(
                 doc[idx],
                 notebook_id=notebook_id,
                 page_num=orig_num,
@@ -592,8 +700,9 @@ def customize_pages(
                 series_name=series_name,
                 teacher_name=teacher_name,
                 phone=phone,
-                wm_png=wm_png,
-                is_preview=is_preview,
+                wm_img=(wm_png, wm_xref),
+                footer_img=(footer_png, footer_xref),
+                badge_img=(badge_png, badge_xref) if badge_png is not None else None,
             )
 
     return doc, total_pages
@@ -668,7 +777,6 @@ def generate_preview_images(
 ) -> PreviewResult:
     t0 = time.perf_counter()
     showcase = SHOWCASE_PAGES.get(notebook_id, [(i, f"صفحة {i + 1}") for i in range(7)])
-    indices = [p_idx for p_idx, _ in showcase]
 
     doc, total_pages = customize_pages(
         notebook_id=notebook_id,
@@ -677,8 +785,8 @@ def generate_preview_images(
         phone=phone,
         watermark_text=watermark_text,
         watermark_opacity=watermark_opacity,
-        page_indices=indices,
         is_preview=True,
+        use_preview_template=True,
     )
 
     preview_id = uuid.uuid4().hex[:12]
@@ -690,8 +798,8 @@ def generate_preview_images(
         if idx >= len(doc):
             break
         img_name = f"page_{idx + 1}.jpg"
-        pix = doc[idx].get_pixmap(dpi=135)
-        pix.save(out_dir / img_name, jpg_quality=86)
+        pix = doc[idx].get_pixmap(dpi=96)
+        pix.save(out_dir / img_name, jpg_quality=80)
         pages_meta.append(
             {
                 "url": f"/media/previews/{preview_id}/{img_name}",
@@ -735,6 +843,6 @@ def generate_full_pdf(
         doc.subset_fonts()
     except Exception:
         pass
-    doc.save(out_path, deflate=True, garbage=4)
+    doc.save(out_path, deflate=False, garbage=1)
     doc.close()
     return out_path

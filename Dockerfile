@@ -11,7 +11,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY 1.pdf 2.pdf 3.pdf ./
 COPY app ./app
 
-RUN mkdir -p app/data/templates app/data/static_previews app/data/previews app/data/receipts app/data/outputs
+RUN mkdir -p app/data/templates app/data/static_previews app/data/previews app/data/receipts app/data/outputs \
+    && python -c "from app import pdf_engine; pdf_engine.prebuild_all_templates()"
 
 EXPOSE 8000
 
