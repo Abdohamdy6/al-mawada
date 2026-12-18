@@ -23,6 +23,9 @@ app/data/static_previews/orig_*.png
 app/data/static_previews/_*.png
 app/data/static_previews/_*.pdf
 
+# Local deployment script (contains VPS IP)
+deploy.bat
+
 # OS & editor artifacts
 .DS_Store
 Thumbs.db
