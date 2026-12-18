@@ -44,7 +44,7 @@ def _resolve_font_archive() -> tuple[fitz.Archive, str, str, str]:
 
 FONT_ARCHIVE, FONT_DISPLAY_NAME, FONT_BOLD_NAME, FONT_REG_NAME = _resolve_font_archive()
 
-# All 13 source PDFs (kept strictly read-only on disk)
+# All 16 source PDFs (kept strictly read-only on disk)
 PDF_SOURCES: dict[str, Path] = {
     "1": WORKSPACE_ROOT / "1.pdf",
     "2": WORKSPACE_ROOT / "2.pdf",
@@ -59,9 +59,12 @@ PDF_SOURCES: dict[str, Path] = {
     "rel_1": NEW_PDF_DIR / "1 rel.pdf",
     "rel_2": NEW_PDF_DIR / "2 rel.pdf",
     "rel_3": NEW_PDF_DIR / "3 rel.pdf",
+    "exam_1": NEW_PDF_DIR / "exam1.pdf",
+    "exam_2": NEW_PDF_DIR / "exam2.pdf",
+    "exam_3": NEW_PDF_DIR / "exam3.pdf",
 }
 
-# Product catalog ID (1..10) -> list of (file_key, clean Arabic label for download buttons & filenames)
+# Product catalog ID (1..13) -> list of (file_key, clean Arabic label for download buttons & filenames)
 PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     1: [("1", "مذكرة المراجعة الشاملة — الصف الأول الإعدادي")],
     2: [("2", "مذكرة المراجعة الشاملة — الصف الثاني الإعدادي")],
@@ -82,6 +85,9 @@ PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     8: [("rel_2", "مذكرة التربية الدينية — الصف الثاني الإعدادي")],
     9: [("rel_3", "مذكرة التربية الدينية — الصف الثالث الإعدادي")],
     10: [("6", "مذكرة المراجعة الشاملة — الصف السادس الابتدائي")],
+    11: [("exam_1", "الامتحانات الشاملة — الصف الأول الإعدادي")],
+    12: [("exam_2", "الامتحانات الشاملة — الصف الثاني الإعدادي")],
+    13: [("exam_3", "الامتحانات الشاملة — الصف الثالث الإعدادي")],
 }
 
 ALL_PRODUCT_IDS: tuple[int, ...] = tuple(PRODUCT_FILES.keys())
@@ -178,6 +184,33 @@ SHOWCASE_FILE_PAGES: dict[int, list[tuple[str, int, str]]] = {
         ("6", 102, "نموذج امتحان شامل"),
         ("6", 112, "نموذج الإجابة الاحترافي"),
     ],
+    11: [
+        ("exam_1", 0, "الغلاف الخارجي"),
+        ("exam_1", 1, "الامتحان الشامل (1) — وجه أول"),
+        ("exam_1", 2, "الامتحان الشامل (1) — نصوص ونحو"),
+        ("exam_1", 11, "الامتحان الشامل (6)"),
+        ("exam_1", 21, "الامتحان الشامل (11)"),
+        ("exam_1", 41, "نموذج إجابة الامتحان (1)"),
+        ("exam_1", 60, "نموذج إجابة الامتحان (20)"),
+    ],
+    12: [
+        ("exam_2", 0, "الغلاف الخارجي"),
+        ("exam_2", 1, "الامتحان الشامل (1) — وجه أول"),
+        ("exam_2", 2, "الامتحان الشامل (1) — نصوص ونحو"),
+        ("exam_2", 11, "الامتحان الشامل (6)"),
+        ("exam_2", 21, "الامتحان الشامل (11)"),
+        ("exam_2", 41, "نموذج إجابة الامتحان (1)"),
+        ("exam_2", 60, "نموذج إجابة الامتحان (20)"),
+    ],
+    13: [
+        ("exam_3", 0, "الغلاف الخارجي"),
+        ("exam_3", 1, "فهرس النماذج والاختبارات"),
+        ("exam_3", 2, "النموذج الأول — وجه أول"),
+        ("exam_3", 3, "النموذج الأول — نصوص ونحو"),
+        ("exam_3", 42, "الاختبار الاسترشادي الأول"),
+        ("exam_3", 58, "ملحق الإجابات النموذجية"),
+        ("exam_3", 71, "إجابات الاختبارات الاسترشادية"),
+    ],
 }
 
 BRAND_KEYWORDS = (
@@ -223,6 +256,9 @@ BRAND_KEYWORDS = (
     "محمد سيد",
     "01118989648",
     "٠١١١٨٩٨٩٦٤٨",
+    "حلمي عزمي",
+    "01065365332",
+    "مفيش تعقيد",
 )
 
 _TASHKEEL_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
@@ -339,16 +375,19 @@ def _apply_redactions_safe(page: fitz.Page, rects: list[fitz.Rect]) -> None:
     )
 
 
-def _draw_q1000_vector_cover(doc: fitz.Document, file_key: str) -> None:
-    """Replace the heavy bitmap cover of thousand 1/2/3 with a sharp editorial vector A4 cover."""
-    grade_labels = {
-        "q1000_1": "الصف الأول الإعدادي",
-        "q1000_2": "الصف الثاني الإعدادي",
-        "q1000_3": "الصف الثالث الإعدادي — الشهادة الإعدادية",
-    }
-    grade_label = grade_labels[file_key]
-
-    doc.delete_page(0)
+def _draw_editorial_vector_cover(
+    doc: fitz.Document,
+    replace_p0: bool,
+    pill_title: str,
+    main_title: str,
+    subtitle: str,
+    grade_label: str,
+    footer_line1: str,
+    footer_line2: str,
+) -> None:
+    """Draw a clean editorial vector A4 cover with reserved cards for dynamic customer branding."""
+    if replace_p0:
+        doc.delete_page(0)
     page = doc.new_page(0, width=595, height=842)
 
     paper = (0.980, 0.969, 0.949)
@@ -362,24 +401,17 @@ def _draw_q1000_vector_cover(doc: fitz.Document, file_key: str) -> None:
     page.draw_rect(fitz.Rect(22, 22, 573, 820), color=green, fill=None, width=2.4)
     page.draw_rect(fitz.Rect(28, 28, 567, 814), color=brass, fill=None, width=0.9)
 
-    # Corner accents
     for cx, cy in ((28, 28), (567, 28), (28, 814), (567, 814)):
         page.draw_circle(fitz.Point(cx, cy), 4.5, color=green, fill=brass, width=0.8)
 
     # Top series banner card (left empty for dynamic {series_name})
     page.draw_rect(fitz.Rect(95, 50, 500, 120), color=brass, fill=green, width=1.6, radius=0.14)
-
-    # Clean academic motto ribbon
     page.draw_rect(fitz.Rect(105, 136, 490, 170), color=brass, fill=sand, width=0.9, radius=0.22)
 
     # Center medallion card
     page.draw_rect(fitz.Rect(58, 198, 537, 560), color=green, fill=white, width=1.8, radius=0.04)
     page.draw_rect(fitz.Rect(64, 204, 531, 554), color=brass, fill=None, width=0.8, radius=0.03)
-
-    # Brass top pill inside center card
     page.draw_rect(fitz.Rect(150, 226, 445, 258), color=None, fill=brass, radius=0.25)
-
-    # Dark green grade pill inside center card
     page.draw_rect(fitz.Rect(105, 398, 490, 446), color=brass, fill=green, width=1.1, radius=0.22)
 
     # Bottom teacher + phone card (left clean for dynamic stamping)
@@ -400,14 +432,14 @@ def _draw_q1000_vector_cover(doc: fitz.Document, file_key: str) -> None:
     )
     page.insert_htmlbox(
         fitz.Rect(155, 231, 440, 255),
-        '<div style="font-family:\'ArBold\';font-size:11.5pt;color:#FFFFFF;">بنك الأسئلة الشامل — لغة عربية</div>',
+        f'<div style="font-family:\'ArBold\';font-size:11.5pt;color:#FFFFFF;">{pill_title}</div>',
         css=css,
         archive=FONT_ARCHIVE,
     )
     page.insert_htmlbox(
         fitz.Rect(75, 272, 520, 386),
-        '<div style="font-family:\'ArDisplay\';font-size:35pt;color:#1B4332;line-height:1.25;">مذكرة الـ ١٠٠٠ سؤال</div>'
-        '<div style="font-family:\'ArBold\';font-size:16.5pt;color:#1F1C18;margin-top:6px;">أسئلة موضوعية وتطبيقية شاملة على كل درس</div>',
+        f'<div style="font-family:\'ArDisplay\';font-size:35pt;color:#1B4332;line-height:1.25;">{main_title}</div>'
+        f'<div style="font-family:\'ArBold\';font-size:15.5pt;color:#1F1C18;margin-top:6px;">{subtitle}</div>',
         css=css,
         archive=FONT_ARCHIVE,
     )
@@ -419,16 +451,55 @@ def _draw_q1000_vector_cover(doc: fitz.Document, file_key: str) -> None:
     )
     page.insert_htmlbox(
         fitz.Rect(80, 464, 515, 542),
-        '<div style="font-family:\'ArBold\';font-size:12pt;color:#5E564C;line-height:1.6;">'
-        'الفصل الدراسي الأول ٢٠٢٦ / ٢٠٢٧ — كتاب الوزارة وكتاب التقييمات'
-        '<br><span style="color:#1B4332;">الاستماع • القراءة والنصوص • النحو والإملاء والتعبير</span>'
-        '</div>',
+        f'<div style="font-family:\'ArBold\';font-size:12pt;color:#5E564C;line-height:1.6;">'
+        f'{footer_line1}<br><span style="color:#1B4332;">{footer_line2}</span>'
+        f'</div>',
         css=css,
         archive=FONT_ARCHIVE,
     )
 
 
+def _draw_q1000_vector_cover(doc: fitz.Document, file_key: str) -> None:
+    """Replace the heavy bitmap cover of thousand 1/2/3 with a sharp editorial vector A4 cover."""
+    grade_labels = {
+        "q1000_1": "الصف الأول الإعدادي",
+        "q1000_2": "الصف الثاني الإعدادي",
+        "q1000_3": "الصف الثالث الإعدادي — الشهادة الإعدادية",
+    }
+    _draw_editorial_vector_cover(
+        doc=doc,
+        replace_p0=True,
+        pill_title="بنك الأسئلة الشامل — لغة عربية",
+        main_title="مذكرة الـ ١٠٠٠ سؤال",
+        subtitle="أسئلة موضوعية وتطبيقية شاملة على كل درس",
+        grade_label=grade_labels[file_key],
+        footer_line1="الفصل الدراسي الأول ٢٠٢٦ / ٢٠٢٧ — كتاب الوزارة وكتاب التقييمات",
+        footer_line2="الاستماع • القراءة والنصوص • النحو والإملاء والتعبير",
+    )
+
+
+def _insert_exam_vector_cover(doc: fitz.Document, file_key: str) -> None:
+    """Prepend a crisp editorial vector A4 cover at index 0 for exam_1 and exam_2."""
+    grade_labels = {
+        "exam_1": "الصف الأول الإعدادي",
+        "exam_2": "الصف الثاني الإعدادي",
+    }
+    _draw_editorial_vector_cover(
+        doc=doc,
+        replace_p0=False,
+        pill_title="بنك الامتحانات الشاملة — لغة عربية",
+        main_title="٢٠ امتحاناً شاملاً",
+        subtitle="امتحانات مطابقة لمواصفات الورقة الامتحانية + نماذج الإجابة الكاملة",
+        grade_label=grade_labels[file_key],
+        footer_line1="الفصل الدراسي الأول ٢٠٢٦ / ٢٠٢٧ — ٦٠ درجة لكل امتحان",
+        footer_line2="الاستماع • القراءة والنصوص • النحو والإملاء والتعبير",
+    )
+
+
 def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
+    if file_key in ("exam_1", "exam_2"):
+        _insert_exam_vector_cover(doc, file_key)
+
     p0 = doc[0]
     cover_rects: list[fitz.Rect] = []
     if file_key == "1":
@@ -464,6 +535,14 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
         cover_rects = [
             fitz.Rect(110, 254, 485, 346),
             fitz.Rect(175, 693, 420, 760),
+        ]
+    elif file_key == "exam_3":
+        cover_rects = [
+            fitz.Rect(80, 70, 515, 148),
+            fitz.Rect(80, 128, 515, 177),
+            fitz.Rect(170, 174, 425, 208),
+            fitz.Rect(80, 682, 515, 742),
+            fitz.Rect(185, 743, 410, 788),
         ]
 
     _apply_redactions_safe(p0, cover_rects)
@@ -554,6 +633,31 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
             elif pi == len(doc) - 1:
                 # Page 128 dark-navy completion banner inside orange frame
                 rects.append(fitz.Rect(42, 470, 553, 528))
+        elif file_key in ("exam_1", "exam_2"):
+            # pi = 1..60 (since cover was prepended at index 0)
+            if (pi % 2 == 1 and pi <= 40) or pi >= 41:
+                rects.append(fitz.Rect(482, 31, 554, 53))
+                rects.append(fitz.Rect(45, 31, 120, 53))
+            else:
+                rects.append(fitz.Rect(30, 22, 260, 42))
+            rects.append(fitz.Rect(25, 814, 570, 838))
+        elif file_key == "exam_3":
+            if pi == 1:
+                rects.append(fitz.Rect(90, 33, 505, 62))
+                rects.append(fitz.Rect(70, 61, 525, 83))
+                rects.append(fitz.Rect(150, 793, 565, 815))
+            else:
+                for b in page.get_text("dict")["blocks"]:
+                    if b["type"] != 0:
+                        continue
+                    for l in b["lines"]:
+                        if abs(l["dir"][1]) > 0.1:
+                            continue
+                        for s in l["spans"]:
+                            if s["bbox"][1] < 52 and s["color"] == 0xFEF08A:
+                                sb = s["bbox"]
+                                rects.append(fitz.Rect(sb[0] - 1, sb[1], sb[2] + 1, sb[3]))
+                rects.append(fitz.Rect(340, 793, 565, 815))
 
         # Span-level keyword fallback guard strictly within header/footer zones
         if file_key in ("1", "2", "3"):
@@ -895,7 +999,7 @@ def _stamp_file_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
-    elif file_key.startswith("q1000_"):
+    elif file_key.startswith("q1000_") or file_key in ("exam_1", "exam_2"):
         page.insert_htmlbox(
             fitz.Rect(105, 58, 490, 114),
             f'<div style="font-family:\'ArDisplay\';font-size:28pt;color:#F4D35E;line-height:1.35;">{s_esc}</div>',
@@ -912,6 +1016,37 @@ def _stamp_file_cover(
         page.insert_htmlbox(
             fitz.Rect(160, 735, 435, 761),
             f'<div style="font-family:\'ArBold\';font-size:12pt;color:#1B4332;line-height:1.35;">للتواصل والاستفسار: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "exam_3":
+        page.insert_htmlbox(
+            fitz.Rect(80, 76, 515, 134),
+            f'<div style="font-family:\'ArDisplay\';font-size:36pt;color:#0B3D91;line-height:1.25;">{s_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(80, 134, 515, 174),
+            '<div style="font-family:\'ArBold\';font-size:22pt;color:#B91C1C;line-height:1.3;">الامتحانات الشاملة في اللغة العربية</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(172, 178, 423, 204),
+            '<div style="font-family:\'ArBold\';font-size:13pt;color:#FEF08A;line-height:1.3;">« نحو الدرجة النهائية في الشهادة الإعدادية »</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(80, 686, 515, 738),
+            f'<div style="font-family:\'ArBold\';font-size:24pt;color:#0B1C30;line-height:1.25;">{t_prep_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(185, 747, 410, 786),
+            f'<div style="font-family:\'ArBold\';font-size:22pt;color:#B91C1C;line-height:1.3;">{p_esc}</div>',
             css=base_css,
             archive=FONT_ARCHIVE,
         )
@@ -1116,6 +1251,92 @@ def _stamp_file_inner(
             page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
         else:
             footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+    elif file_key in ("exam_1", "exam_2"):
+        pi = page_num - 1
+        css_ex = f"""
+        @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+        body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+        """
+        if (pi % 2 == 1 and pi <= 40) or pi >= 41:
+            page.insert_htmlbox(
+                fitz.Rect(481, 32, 554, 52),
+                f'<div style="font-size:8.2pt;color:#FFFFFF;text-align:center;line-height:1.25;">{s_esc}</div>',
+                css=css_ex,
+                archive=FONT_ARCHIVE,
+            )
+            page.insert_htmlbox(
+                fitz.Rect(45, 32, 120, 52),
+                f'<div style="font-size:7.6pt;color:#111827;text-align:center;line-height:1.2;">{t_esc}</div>',
+                css=css_ex,
+                archive=FONT_ARCHIVE,
+            )
+        else:
+            page.insert_htmlbox(
+                fitz.Rect(32, 24, 290, 41),
+                f'<div style="font-size:8.8pt;color:#1E3A5F;text-align:left;line-height:1.25;">{t_esc} &nbsp;—&nbsp; {s_esc}</div>',
+                css=css_ex,
+                archive=FONT_ARCHIVE,
+            )
+        f_rect = fitz.Rect(110, 816, 555, 836)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+        page.insert_text(
+            fitz.Point(42, 829),
+            f"{page_num} / {total_pages}",
+            fontname="helv",
+            fontsize=9.2,
+            color=(0.106, 0.263, 0.196),
+        )
+    elif file_key == "exam_3":
+        pi = page_num - 1
+        css_e3 = f"""
+        @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+        body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+        """
+        if page_num == 2:
+            page.insert_htmlbox(
+                fitz.Rect(90, 34, 505, 62),
+                f'<div style="font-size:16pt;color:#FFFFFF;text-align:center;line-height:1.25;">الفهرس العام — {s_esc} في اللغة العربية</div>',
+                css=css_e3,
+                archive=FONT_ARCHIVE,
+            )
+            page.insert_htmlbox(
+                fitz.Rect(70, 61, 525, 82),
+                f'<div style="font-size:9.8pt;color:#FEF08A;text-align:center;line-height:1.3;">الصف الثالث الإعدادي (الترم الأول ٢٠٢٦ / ٢٠٢٧م) — {t_esc} &nbsp;|&nbsp; {p_esc}</div>',
+                css=css_e3,
+                archive=FONT_ARCHIVE,
+            )
+        elif pi % 2 == 0 and pi < 58:
+            if header_img is not None:
+                hdr_bytes, hdr_xref = header_img
+                h_rect = fitz.Rect(329, 36, 554, 55)
+                if hdr_xref:
+                    page.insert_image(h_rect, xref=hdr_xref, overlay=True, keep_proportion=True)
+                else:
+                    hdr_xref = page.insert_image(h_rect, stream=hdr_bytes, overlay=True, keep_proportion=True)
+                header_img = (hdr_bytes, hdr_xref)
+        elif pi >= 58:
+            page.insert_htmlbox(
+                fitz.Rect(38, 29, 310, 49),
+                f'<div style="font-size:8.2pt;color:#FEF08A;text-align:left;line-height:1.3;">{s_esc} — {t_esc} &nbsp;|&nbsp; {p_esc}</div>',
+                css=css_e3,
+                archive=FONT_ARCHIVE,
+            )
+        else:
+            page.insert_htmlbox(
+                fitz.Rect(38, 32, 266, 51),
+                f'<div style="font-size:8.0pt;color:#FEF08A;text-align:left;line-height:1.3;">{s_esc} — {t_esc} &nbsp;|&nbsp; {p_esc}</div>',
+                css=css_e3,
+                archive=FONT_ARCHIVE,
+            )
+
+        f_rect = fitz.Rect(340, 794, 562, 814)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
     else:
         if file_key == "3" and page_num == 119:
             css = f"""
@@ -1190,7 +1411,12 @@ def _make_dual_footer_6_png(series_name: str, teacher_name: str, phone: str) -> 
     return pix.tobytes("png")
 
 
-def _build_header_png_for_file(file_key: str, series_name: str) -> bytes | None:
+def _build_header_png_for_file(
+    file_key: str,
+    series_name: str,
+    teacher_name: str = "",
+    phone: str = "",
+) -> bytes | None:
     if file_key == "6":
         return _make_footer_png(
             f"{series_name.strip()} — الصف السادس الابتدائي",
@@ -1200,12 +1426,18 @@ def _build_header_png_for_file(file_key: str, series_name: str) -> bytes | None:
             align="right",
             font_size_pt=9.6,
         )
+    if file_key == "exam_3":
+        hdr_text = f"{series_name.strip()} — {teacher_name.strip()} | {phone.strip()}"
+        return _make_footer_png(hdr_text, "#FEF08A", 225, 19, align="right", font_size_pt=7.8)
     return None
 
 
 def _build_footer_png_for_file(file_key: str, series_name: str, teacher_name: str, phone: str) -> bytes:
     if file_key == "6":
         return _make_dual_footer_6_png(series_name, teacher_name, phone)
+    if file_key == "exam_3":
+        footer_text = f"{series_name.strip()} — {teacher_name.strip()} ({phone.strip()})"
+        return _make_footer_png(footer_text, "#0B3D91", 222, 20, align="right", font_size_pt=8.2)
     if file_key == "2":
         footer_text = f"{series_name.strip()} | {teacher_name.strip()} | {phone.strip()}"
         return _make_footer_png(footer_text, "#15365C", 328, 21, align="left", font_size_pt=8.8)
@@ -1243,7 +1475,7 @@ def customize_file_pages(
 
     wm_png = _make_watermark_png(watermark_text, watermark_opacity)
     footer_png = _build_footer_png_for_file(file_key, series_name, teacher_name, phone)
-    header_png = _build_header_png_for_file(file_key, series_name)
+    header_png = _build_header_png_for_file(file_key, series_name, teacher_name, phone)
     badge_png = _make_preview_badge_png() if is_preview else None
 
     wm_xref: int | None = None
@@ -1387,7 +1619,7 @@ def generate_product_preview(
             if fk not in footer_cache:
                 footer_cache[fk] = _build_footer_png_for_file(fk, series_name, teacher_name, phone)
             if fk not in header_cache:
-                header_cache[fk] = _build_header_png_for_file(fk, series_name)
+                header_cache[fk] = _build_header_png_for_file(fk, series_name, teacher_name, phone)
             hdr_bytes = header_cache[fk]
             # Reuse wm_xref and badge_xref across pages; stamp fresh footer/header if file_key varies
             wm_xref, _, badge_xref, _ = _stamp_file_inner(
