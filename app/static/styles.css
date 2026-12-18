@@ -36,6 +36,89 @@
   white-space: nowrap;
 }
 
+/* Wizard Stepper & Sequential Steps */
+.wizard-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.wizard-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: transparent;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+
+.wizard-step-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.wizard-step-btn.is-active {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+  background-color: var(--color-success-bg);
+}
+
+.wizard-step-btn.is-done {
+  border-color: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.wizard-step {
+  display: none;
+}
+
+.wizard-step.is-active {
+  display: block;
+}
+
+.step-guide-box {
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-small);
+  color: var(--color-ink);
+}
+
+.wizard-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.demo-modal-panel {
+  background-color: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  width: 100%;
+  max-width: 780px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -898,6 +981,9 @@
   .admin-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .wizard-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {
@@ -906,6 +992,17 @@
   }
   .nav-bar {
     gap: var(--space-2);
+  }
+  .wizard-nav {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wizard-step-btn {
+    font-size: 0.82rem;
+    padding-inline: var(--space-2);
+  }
+  .wizard-footer-nav .btn {
+    width: 100%;
   }
   .nav-links {
     order: 3;

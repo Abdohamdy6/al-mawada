@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import secrets
 import shutil
 import uuid
@@ -9,14 +10,15 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app import ai_verifier, database, pdf_engine, telegram_bot
+from app import ai_verifier, database, pdf_engine, telegram_bot, whatsapp_client
 from app.config import settings
 
 logger = logging.getLogger("almawadda")
@@ -26,16 +28,68 @@ STATIC_DIR = BASE_DIR / "static"
 RECEIPTS_DIR = BASE_DIR / "data" / "receipts"
 RECEIPTS_DIR.mkdir(parents=True, exist_ok=True)
 
+_BG_TASKS: set[asyncio.Task] = set()
 
-async def _handle_admin_decision(action: str, order_code: str) -> str:
-    """Shared handler used by both Telegram inline callbacks and the local /admin dashboard."""
+
+def _normalize_egypt_wa_phone(phone: str) -> Optional[str]:
+    digits = re.sub(r"\D+", "", phone or "")
+    if not digits:
+        return None
+    if digits.startswith("00"):
+        digits = digits[2:]
+    if digits.startswith("01") and len(digits) == 11:
+        digits = "2" + digits
+    elif digits.startswith("1") and len(digits) == 10:
+        digits = "20" + digits
+    if len(digits) < 10:
+        return None
+    return digits
+
+
+def _build_download_links(order: dict, base_url: str = "") -> list[dict]:
+    if order["status"] != "approved" or not order.get("download_token"):
+        return []
+    token = order["download_token"]
+    all_nbs = {nb["id"]: nb for nb in database.list_notebooks()}
+    origin = (base_url or settings.PUBLIC_BASE_URL or "").rstrip("/")
+    links = []
+    for nid in order.get("notebook_ids") or [order["notebook_id"]]:
+        nb = all_nbs.get(int(nid))
+        rel_url = f"/api/download/{token}/{nid}"
+        links.append(
+            {
+                "notebook_id": int(nid),
+                "grade": nb["grade"] if nb else f"مذكرة {nid}",
+                "pages_count": nb["pages_count"] if nb else 0,
+                "url": rel_url,
+                "full_url": f"{origin}{rel_url}" if origin else rel_url,
+            }
+        )
+    return links
+
+
+def _build_whatsapp_url(order: dict, download_links: list[dict]) -> Optional[str]:
+    wa_phone = _normalize_egypt_wa_phone(order.get("phone", ""))
+    if not wa_phone or not download_links:
+        return None
+    lines = [
+        f"أهلاً بحضرتك {order['teacher_name']}",
+        f"تم اعتماد طلبك رقم ({order['order_code']}) في {order['series_name']}، ومذكراتك جاهزة للتحميل المباشر:",
+        "",
+    ]
+    for dl in download_links:
+        lines.append(f"• {dl['grade']}: {dl['full_url']}")
+    lines.append("")
+    lines.append("رابط التحميل متاح لمدة 24 ساعة (حتى 3 مرات تحميل لكل مذكرة).")
+    return f"https://wa.me/{wa_phone}?text={quote('\n'.join(lines))}"
+
+
+async def _generate_order_pdfs_bg(order_code: str) -> None:
+    """Generate customized PDFs in the background so approval never hits HTTP timeouts."""
     order = database.get_order_by_code(order_code)
     if not order:
-        return f"الطلب {order_code} غير موجود"
-
-    if action == "approve":
-        if order["status"] == "approved" and order.get("download_token"):
-            return f"الطلب {order_code} معتمد بالفعل"
+        return
+    try:
         nb_ids = order.get("notebook_ids") or [order["notebook_id"]]
         output_files: dict[int, str] = {}
         for nb_id in nb_ids:
@@ -51,12 +105,55 @@ async def _handle_admin_decision(action: str, order_code: str) -> str:
             )
             output_files[int(nb_id)] = str(out_path)
         token = secrets.token_urlsafe(24)
-        database.approve_order(
+        updated = database.approve_order(
             order_code=order_code,
             download_token=token,
             output_files=output_files,
         )
-        return f"تمت الموافقة على الطلب {order_code} وتوليد {len(output_files)} مذكرة بنجاح"
+        if updated:
+            links = _build_download_links(updated)
+            wa_url = _build_whatsapp_url(updated, links)
+            wa_api_res = await whatsapp_client.send_download_links_whatsapp(updated, links)
+            if wa_api_res.get("sent"):
+                database.set_order_status(
+                    order_code,
+                    status="approved",
+                    admin_note="تمت الموافقة وإرسال الرابط تلقائياً على واتساب",
+                )
+            await telegram_bot.send_ready_whatsapp_prompt(updated, links, wa_url)
+    except Exception as exc:
+        logger.exception("Failed background PDF generation for %s", order_code)
+        database.set_order_status(
+            order_code,
+            status="awaiting_admin",
+            admin_note=f"تعذر توليد الملف: {exc}",
+        )
+
+
+def _schedule_bg_generation(order_code: str) -> None:
+    task = asyncio.create_task(_generate_order_pdfs_bg(order_code))
+    _BG_TASKS.add(task)
+    task.add_done_callback(_BG_TASKS.discard)
+
+
+async def _handle_admin_decision(action: str, order_code: str) -> str:
+    """Fast non-blocking handler shared by Telegram callbacks and /admin dashboard."""
+    order = database.get_order_by_code(order_code)
+    if not order:
+        return f"الطلب {order_code} غير موجود (ربما أعيد تشغيل السيرفر المجاني)"
+
+    if action == "approve":
+        if order["status"] == "approved" and order.get("download_token"):
+            return f"الطلب {order_code} معتمد وجاهز بالفعل"
+        if order["status"] == "generating":
+            return f"جاري تجهيز المذكرة للطلب {order_code} الآن..."
+        database.set_order_status(
+            order_code,
+            status="generating",
+            admin_note="تمت الموافقة — جاري تجهيز ملف PDF الآن",
+        )
+        _schedule_bg_generation(order_code)
+        return f"تمت الموافقة على {order_code} وجاري تجهيز المذكرة في الخلفية"
 
     if action == "reject":
         database.reject_order(order_code=order_code, reason="لم يتم تأكيد التحويل من المراجعة")
@@ -72,9 +169,11 @@ async def lifespan(app: FastAPI):
 
     poll_task: Optional[asyncio.Task] = None
     if telegram_bot.is_telegram_configured():
-        poll_task = asyncio.create_task(
-            telegram_bot.telegram_polling_loop(_handle_admin_decision)
-        )
+        webhook_active = await telegram_bot.configure_telegram_delivery()
+        if not webhook_active:
+            poll_task = asyncio.create_task(
+                telegram_bot.telegram_polling_loop(_handle_admin_decision)
+            )
     try:
         yield
     finally:
@@ -136,25 +235,6 @@ class RejectRequest(BaseModel):
     reason: str = Field(default="لم يتم تأكيد وصول التحويل في حساب إنستاباي", max_length=240)
 
 
-def _build_download_links(order: dict) -> list[dict]:
-    if order["status"] != "approved" or not order.get("download_token"):
-        return []
-    token = order["download_token"]
-    all_nbs = {nb["id"]: nb for nb in database.list_notebooks()}
-    links = []
-    for nid in order.get("notebook_ids") or [order["notebook_id"]]:
-        nb = all_nbs.get(int(nid))
-        links.append(
-            {
-                "notebook_id": int(nid),
-                "grade": nb["grade"] if nb else f"مذكرة {nid}",
-                "pages_count": nb["pages_count"] if nb else 0,
-                "url": f"/api/download/{token}/{nid}",
-            }
-        )
-    return links
-
-
 @app.get("/", response_class=HTMLResponse)
 async def serve_home():
     index_file = STATIC_DIR / "index.html"
@@ -172,6 +252,18 @@ async def serve_root_static(asset_name: str):
     if asset_name in ("tokens.css", "base.css", "styles.css", "app.js", "config.js"):
         return FileResponse(str(STATIC_DIR / asset_name))
     raise HTTPException(status_code=404, detail="Not found")
+
+
+@app.post("/api/telegram/webhook")
+async def telegram_webhook(request: Request):
+    if not telegram_bot.is_telegram_configured():
+        return {"ok": False}
+    try:
+        upd = await request.json()
+        await telegram_bot.process_telegram_update(upd, _handle_admin_decision)
+    except Exception as exc:
+        logger.warning("Webhook error: %s", exc)
+    return {"ok": True}
 
 
 @app.get("/api/config")
@@ -328,11 +420,12 @@ async def upload_receipt(order_code: str, receipt: UploadFile = File(...)):
 
 
 @app.get("/api/orders/{order_code}")
-async def get_order_status(order_code: str):
+async def get_order_status(order_code: str, request: Request):
     order = database.get_order_by_code(order_code)
     if not order:
         raise HTTPException(status_code=404, detail="الطلب غير موجود")
-    links = _build_download_links(order)
+    origin = settings.PUBLIC_BASE_URL or str(request.base_url).rstrip("/")
+    links = _build_download_links(order, base_url=origin)
     return {
         "order": order,
         "download_url": links[0]["url"] if links else None,
@@ -344,7 +437,6 @@ def _validate_download_order(order: Optional[dict]) -> dict:
     if not order or order["status"] != "approved":
         raise HTTPException(status_code=404, detail="رابط التحميل غير صالح أو غير مفعل")
 
-    # Allow enough downloads for every notebook in the bundle (e.g. 3 * 3)
     bundle_count = max(1, len(order.get("notebook_ids") or [1]))
     allowed_hits = int(order["max_downloads"]) * bundle_count
     if order["download_count"] >= allowed_hits:
@@ -394,11 +486,14 @@ def _check_admin(x_admin_pin: Optional[str]) -> None:
 
 
 @app.get("/api/admin/orders")
-async def admin_list_orders(x_admin_pin: Optional[str] = Header(default=None)):
+async def admin_list_orders(request: Request, x_admin_pin: Optional[str] = Header(default=None)):
     _check_admin(x_admin_pin)
+    origin = settings.PUBLIC_BASE_URL or str(request.base_url).rstrip("/")
     orders = database.list_orders(limit=100)
     for o in orders:
-        o["download_links"] = _build_download_links(o)
+        links = _build_download_links(o, base_url=origin)
+        o["download_links"] = links
+        o["whatsapp_url"] = _build_whatsapp_url(o, links)
     return {"orders": orders}
 
 
@@ -424,6 +519,7 @@ async def admin_test_telegram(x_admin_pin: Optional[str] = Header(default=None))
 @app.post("/api/admin/orders/{order_code}/approve")
 async def admin_approve_order(
     order_code: str,
+    request: Request,
     x_admin_pin: Optional[str] = Header(default=None),
 ):
     _check_admin(x_admin_pin)
@@ -431,7 +527,10 @@ async def admin_approve_order(
     order = database.get_order_by_code(order_code)
     if not order:
         raise HTTPException(status_code=404, detail=msg)
-    order["download_links"] = _build_download_links(order)
+    origin = settings.PUBLIC_BASE_URL or str(request.base_url).rstrip("/")
+    links = _build_download_links(order, base_url=origin)
+    order["download_links"] = links
+    order["whatsapp_url"] = _build_whatsapp_url(order, links)
     return {"message": msg, "order": order}
 
 

@@ -190,7 +190,7 @@ def get_admin_stats() -> dict[str, Any]:
             """
             SELECT
                 COUNT(*) AS total_orders,
-                SUM(CASE WHEN status = 'awaiting_admin' THEN 1 ELSE 0 END) AS awaiting_admin,
+                SUM(CASE WHEN status IN ('awaiting_admin', 'generating') THEN 1 ELSE 0 END) AS awaiting_admin,
                 SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved_orders,
                 SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_orders,
                 SUM(CASE WHEN status = 'pending_payment' THEN 1 ELSE 0 END) AS pending_payment,
@@ -375,6 +375,22 @@ def save_receipt_and_ai(
     return get_order_by_code(order_code)
 
 
+def set_order_status(order_code: str, status: str, admin_note: str | None = None) -> dict[str, Any] | None:
+    now = _now_iso()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE orders
+            SET status = ?,
+                admin_note = COALESCE(?, admin_note),
+                updated_at = ?
+            WHERE order_code = ?
+            """,
+            (status, admin_note, now, order_code),
+        )
+    return get_order_by_code(order_code)
+
+
 def approve_order(
     order_code: str,
     download_token: str,
@@ -471,7 +487,7 @@ def get_admin_stats() -> dict[str, Any]:
             """
             SELECT
                 COUNT(*) AS total_orders,
-                SUM(CASE WHEN status = 'awaiting_admin' THEN 1 ELSE 0 END) AS awaiting_admin,
+                SUM(CASE WHEN status IN ('awaiting_admin', 'generating') THEN 1 ELSE 0 END) AS awaiting_admin,
                 SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved_orders,
                 SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_orders,
                 SUM(CASE WHEN status = 'pending_payment' THEN 1 ELSE 0 END) AS pending_payment,

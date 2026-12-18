@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from pathlib import Path
 from typing import Any, Callable, Coroutine
@@ -14,6 +15,37 @@ logger = logging.getLogger("almawadda.telegram")
 
 def is_telegram_configured() -> bool:
     return bool(settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_ADMIN_CHAT_ID)
+
+
+async def configure_telegram_delivery() -> bool:
+    """
+    If PUBLIC_BASE_URL is configured (production), register Telegram Webhook so only the live
+    server handles button presses (preventing local/duplicate instance conflicts).
+    Otherwise clear any old webhook so local polling works cleanly.
+    """
+    if not is_telegram_configured():
+        return False
+
+    base = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            if settings.PUBLIC_BASE_URL:
+                webhook_url = f"{settings.PUBLIC_BASE_URL}/api/telegram/webhook"
+                resp = await client.post(
+                    f"{base}/setWebhook",
+                    json={"url": webhook_url, "allowed_updates": ["callback_query"]},
+                )
+                data = resp.json()
+                logger.info("Telegram setWebhook(%s): %s", webhook_url, data)
+                return bool(data.get("ok"))
+            else:
+                resp = await client.post(f"{base}/deleteWebhook")
+                data = resp.json()
+                logger.info("Telegram deleteWebhook for local polling: %s", data)
+                return False
+    except Exception as exc:
+        logger.warning("Failed configuring Telegram webhook: %s", exc)
+        return False
 
 
 async def send_test_message() -> dict[str, Any]:
@@ -63,10 +95,11 @@ async def send_order_notification(
         return False
 
     order_code = order["order_code"]
+    grades = " + ".join(order.get("selected_grades") or [order.get("notebook_grade", "")])
     caption = (
         f"طلب جديد — سلسلة المودة\n"
         f"كود الطلب: {order_code}\n"
-        f"المذكرة: {order.get('notebook_grade', '')}\n"
+        f"المذكرات: {grades}\n"
         f"المدرس: {order['teacher_name']}\n"
         f"اسم السلسلة: {order['series_name']}\n"
         f"الهاتف: {order['phone']}\n"
@@ -94,7 +127,7 @@ async def send_order_notification(
                 data = {
                     "chat_id": settings.TELEGRAM_ADMIN_CHAT_ID,
                     "caption": caption[:1000],
-                    "reply_markup": __import__("json").dumps(reply_markup, ensure_ascii=False),
+                    "reply_markup": json.dumps(reply_markup, ensure_ascii=False),
                 }
                 resp = await client.post(url, data=data, files=files)
                 resp.raise_for_status()
@@ -104,13 +137,80 @@ async def send_order_notification(
         return False
 
 
+async def send_ready_whatsapp_prompt(
+    order: dict[str, Any],
+    download_links: list[dict[str, Any]],
+    whatsapp_url: str | None,
+) -> None:
+    """Notify admin on Telegram once full PDFs finish generating, with a one-tap WhatsApp button."""
+    if not is_telegram_configured():
+        return
+
+    order_code = order["order_code"]
+    lines = [
+        f"جاهز للتسليم — الطلب {order_code}",
+        f"الأستاذ: {order['teacher_name']} ({order['phone']})",
+        "",
+        "روابط التحميل المباشرة:",
+    ]
+    for dl in download_links:
+        lines.append(f"- {dl['grade']}: {dl['full_url']}")
+
+    payload: dict[str, Any] = {
+        "chat_id": settings.TELEGRAM_ADMIN_CHAT_ID,
+        "text": "\n".join(lines),
+    }
+    if whatsapp_url:
+        payload["reply_markup"] = {
+            "inline_keyboard": [
+                [{"text": "إرسال الرابط للعميل على واتساب", "url": whatsapp_url}]
+            ]
+        }
+
+    base = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            await client.post(f"{base}/sendMessage", json=payload)
+    except Exception as exc:
+        logger.warning("Failed to send ready WhatsApp prompt: %s", exc)
+
+
+async def process_telegram_update(
+    upd: dict[str, Any],
+    on_decision: Callable[[str, str], Coroutine[Any, Any, str]],
+) -> None:
+    cb = upd.get("callback_query")
+    if not cb:
+        return
+    data_str = cb.get("data", "")
+    if ":" not in data_str:
+        return
+    action, order_code = data_str.split(":", 1)
+    if action not in ("approve", "reject"):
+        return
+
+    msg = await on_decision(action, order_code)
+    base = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}"
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        await client.post(
+            f"{base}/answerCallbackQuery",
+            json={"callback_query_id": cb["id"], "text": msg[:180], "show_alert": True},
+        )
+        if cb.get("message"):
+            await client.post(
+                f"{base}/editMessageCaption",
+                json={
+                    "chat_id": cb["message"]["chat"]["id"],
+                    "message_id": cb["message"]["message_id"],
+                    "caption": (cb["message"].get("caption") or "") + f"\n\n[{msg}]",
+                },
+            )
+
+
 async def telegram_polling_loop(
     on_decision: Callable[[str, str], Coroutine[Any, Any, str]],
 ) -> None:
-    """
-    Lightweight local polling loop for Telegram InlineKeyboard callbacks
-    (so approvals work locally without ngrok or a public webhook).
-    """
+    """Fallback local polling loop when PUBLIC_BASE_URL is not set."""
     if not is_telegram_configured():
         return
 
@@ -126,29 +226,7 @@ async def telegram_polling_loop(
                 payload = resp.json()
                 for upd in payload.get("result", []):
                     offset = upd["update_id"] + 1
-                    cb = upd.get("callback_query")
-                    if not cb:
-                        continue
-                    data_str = cb.get("data", "")
-                    if ":" not in data_str:
-                        continue
-                    action, order_code = data_str.split(":", 1)
-                    if action not in ("approve", "reject"):
-                        continue
-                    msg = await on_decision(action, order_code)
-                    await client.post(
-                        f"{base}/answerCallbackQuery",
-                        json={"callback_query_id": cb["id"], "text": msg[:180], "show_alert": True},
-                    )
-                    if cb.get("message"):
-                        await client.post(
-                            f"{base}/editMessageCaption",
-                            json={
-                                "chat_id": cb["message"]["chat"]["id"],
-                                "message_id": cb["message"]["message_id"],
-                                "caption": (cb["message"].get("caption") or "") + f"\n\n[{msg}]",
-                            },
-                        )
+                    await process_telegram_update(upd, on_decision)
             except asyncio.CancelledError:
                 break
             except Exception as exc:

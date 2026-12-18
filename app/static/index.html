@@ -22,25 +22,26 @@
         </svg>
         <span>سلسلة المودة</span>
       </a>
-      <nav class="nav-links" aria-label="التنقل الرئيسي">
-        <a href="#catalog" class="nav-link is-current-step" data-step-link="catalog">1. اختر المذكرات</a>
-        <a href="#customizer" class="nav-link" data-step-link="customizer">2. اكتب اسمك وعاين</a>
-        <a href="#checkout" class="nav-link" data-step-link="checkout">3. ادفع واستلم</a>
+      <nav class="wizard-nav" aria-label="خطوات الطلب">
+        <button type="button" class="wizard-step-btn is-active" data-step-target="1">1. اختيار المذكرات</button>
+        <button type="button" class="wizard-step-btn" data-step-target="2" disabled>2. الاسم والمعاينة</button>
+        <button type="button" class="wizard-step-btn" data-step-target="3" disabled>3. الدفع والإيصال</button>
+        <button type="button" class="wizard-step-btn" data-step-target="4" disabled>4. التحقق والاستلام</button>
       </nav>
     </div>
   </header>
 
   <main id="top">
-    <section class="hero">
+    <section id="heroSection" class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
           <h1>مذكرات اللغة العربية مطبوعة باسمك وعلامتك المائية في دقائق</h1>
           <p class="hero-lede">
-            تصفح أحسن 7 صفحات مجانية من كل مذكرة أولاً، ثم اكتب اسمك ورقمك وشاهد نسختك قبل التحويل عبر إنستاباي أو فودافون كاش.
+            اتبع 4 خطوات بسيطة: اختر الصفوف المطلوبة، اكتب اسمك وعاين 7 صفحات مجانية، حوّل المبلغ، واستلم نسختك.
           </p>
           <div class="hero-actions">
-            <a href="#catalog" class="btn btn-primary">اختر المذكرات وتصفح المعاينة المجانية</a>
-            <a href="#customizer" class="btn btn-secondary">جرّب التخصيص باسمك</a>
+            <a href="#wizardStep1" class="btn btn-primary">ابدأ باختيار المذكرات</a>
+            <button type="button" id="heroQuickPreviewBtn" class="btn btn-secondary">تصفح نموذج غلاف المذكرة</button>
           </div>
         </div>
 
@@ -55,17 +56,18 @@
           </figure>
           <div class="signature-quick-input">
             <label for="heroQuickTeacher" class="hidden-block">جرّب اسمك على الغلاف</label>
-            <input id="heroQuickTeacher" type="text" class="field-control" placeholder="اكتب اسمك هنا لتجربته على الغلاف فوراً" maxlength="60">
+            <input id="heroQuickTeacher" type="text" class="field-control" placeholder="اكتب اسمك هنا لتجربته على الغلاف" maxlength="60">
           </div>
         </div>
       </div>
     </section>
 
-    <section id="catalog" class="section-band section-band-tinted">
+    <!-- الخطوة 1: اختيار المذكرات -->
+    <section id="wizardStep1" class="section-band section-band-tinted wizard-step is-active">
       <div class="container">
         <div class="section-head">
-          <h2>الخطوة 1: اختر المذكرات وتصفح الصفحات المجانية</h2>
-          <p>سعر المذكرة الواحدة 100 ج.م، وعند اختيار الثلاث مذكرات معاً يصبح الإجمالي 280 ج.م بدلاً من 300 ج.م.</p>
+          <h2>الخطوة 1: اختر المذكرات التي تريدها</h2>
+          <p>يمكنك تصفح 7 صفحات مجانية من كل مذكرة أولاً، ثم اختيار صف واحد أو أكثر قبل الضغط على «التالي».</p>
         </div>
 
         <div class="special-offer-strip">
@@ -77,21 +79,32 @@
             <button type="button" id="topAddBundleBtn" class="btn btn-secondary">+ إضافة الثلاث مذكرات معاً</button>
           </div>
           <div class="bundle-status-row">
-            <strong id="bundleSummaryTitle">المختار حالياً: الصف الأول الإعدادي (100 ج.م)</strong>
-            <span class="bundle-sub" id="bundleSummarySub">يمكنك اختيار مذكرة واحدة أو أكثر، أو إضافة الثلاث معاً لتوفير 20 ج.م.</span>
-            <button type="button" id="goToCustomizeBtn" class="btn btn-primary">المتابعة لكتابة اسمك</button>
+            <strong id="bundleSummaryTitle">لم تختر أي مذكرة بعد</strong>
+            <span class="bundle-sub" id="bundleSummarySub">اضغط على «+ اختيار هذه المذكرة» أسفل أي صف، أو اختر الثلاث معاً بـ 280 ج.م.</span>
           </div>
         </div>
 
         <div id="catalogGrid" class="catalog-grid"></div>
+
+        <div id="step1Error" class="status-banner is-error hidden-block" role="alert" style="margin-top: var(--space-4);"></div>
+
+        <div class="wizard-footer-nav">
+          <span class="pages-figure" id="step1CounterText">المختار: 0 مذكرة</span>
+          <button type="button" id="toStep2Btn" class="btn btn-primary">التالي: كتابة اسمك والمعاينة</button>
+        </div>
       </div>
     </section>
 
-    <section id="customizer" class="section-band">
+    <!-- الخطوة 2: كتابة البيانات والمعاينة -->
+    <section id="wizardStep2" class="section-band wizard-step">
       <div class="container">
         <div class="section-head">
-          <h2>الخطوة 2: اكتب بياناتك وشاهد 7 صفحات مجانية باسمك</h2>
-          <p>تظهر الآن 7 صفحات مجانية من المذكرة المختارة، ويمكنك توليدها باسمك ورقمك بضغطة واحدة.</p>
+          <h2>الخطوة 2: اكتب بياناتك وعاين 7 صفحات باسمك</h2>
+          <p>املأ الخانات التالية كما تحب أن تظهر على الغلاف والصفحات، ثم اضغط «معاينة مجانية ببياناتك» للتأكد من الشكل قبل الدفع.</p>
+        </div>
+
+        <div class="step-guide-box">
+          إرشاد سريع: تتولّد العلامة المائية تلقائياً بمجرد كتابة اسمك ورقمك، ويمكنك تعديلها بحرية. عند الاطمئنان للشكل اضغط «التالي: الانتقال للدفع».
         </div>
 
         <div class="studio-grid">
@@ -114,7 +127,7 @@
 
             <div class="field-row">
               <div class="field-group">
-                <label for="phoneInput">رقم الهاتف للتواصل</label>
+                <label for="phoneInput">رقم الهاتف (سيُرسل عليه رابط التحميل)</label>
                 <input id="phoneInput" name="phone" type="tel" class="field-control" value="" placeholder="مثال: 01090301110" required minlength="6" maxlength="30">
               </div>
               <div class="field-group">
@@ -140,11 +153,10 @@
                 </svg>
                 <span>معاينة مجانية ببياناتك</span>
               </button>
-              <button type="button" id="proceedOrderBtn" class="btn btn-primary">تأكيد الطلب والانتقال للدفع</button>
             </div>
 
             <div id="customizerStatus" class="status-banner" role="status" aria-live="polite">
-              تصفح الصفحات المجانية في العارض، أو اضغط «معاينة مجانية ببياناتك» لتحديثها باسمك.
+              اكتب بياناتك بالأعلى ثم اضغط «معاينة مجانية ببياناتك» لمشاهدة 7 صفحات باسمك.
             </div>
           </form>
 
@@ -168,14 +180,24 @@
             <div id="viewerThumbs" class="viewer-thumbs"></div>
           </div>
         </div>
+
+        <div class="wizard-footer-nav">
+          <button type="button" id="backToStep1Btn" class="btn btn-secondary">السابق: تعديل المذكرات</button>
+          <button type="button" id="proceedOrderBtn" class="btn btn-primary">التالي: الانتقال للدفع</button>
+        </div>
       </div>
     </section>
 
-    <section id="checkout" class="section-band section-band-tinted">
+    <!-- الخطوة 3: الدفع ورفع الإيصال -->
+    <section id="wizardStep3" class="section-band section-band-tinted wizard-step">
       <div class="container">
         <div class="section-head">
-          <h2>الخطوة 3: الدفع المباشر ورفع الإيصال</h2>
-          <p>اختر الدفع عبر إنستاباي أو فودافون كاش بالرابط المباشر، ثم ارفع صورة الإيصال من جهازك (بياناتك محفوظة تلقائياً لو خرجت لإحضار الإيصال).</p>
+          <h2>الخطوة 3: حوّل المبلغ وارفع صورة الإيصال</h2>
+          <p>اضغط على وسيلة الدفع المناسبة لك لإرسال المبلغ المطلوب، ثم صوّر الشاشة وارفع الإيصال هنا.</p>
+        </div>
+
+        <div class="step-guide-box">
+          بياناتك محفوظة تلقائياً في المتصفح: لو خرجت لتطبيق إنستاباي أو فودافون كاش لإتمام التحويل وإحضار الصورة ثم عدت، ستجد طلبك مفتوحاً هنا كما هو.
         </div>
 
         <div class="payment-methods-grid">
@@ -223,11 +245,11 @@
               <tbody>
                 <tr>
                   <th>كود الطلب</th>
-                  <td id="sumOrderCode">اضغط «تأكيد الطلب» بالأعلى</td>
+                  <td id="sumOrderCode">بانتظار إنشاء الطلب</td>
                 </tr>
                 <tr>
                   <th>المذكرات المطلوبة</th>
-                  <td id="sumNotebook">الصف الأول الإعدادي</td>
+                  <td id="sumNotebook">لم يتم اختيار مذكرة</td>
                 </tr>
                 <tr>
                   <th>الاسم المطبوع</th>
@@ -243,15 +265,10 @@
                 </tr>
                 <tr>
                   <th>الإجمالي المطلوب</th>
-                  <td id="sumAmount" class="price-figure">100 ج.م</td>
+                  <td id="sumAmount" class="price-figure">0 ج.م</td>
                 </tr>
               </tbody>
             </table>
-
-            <div class="session-row">
-              <span>بياناتك محفوظة تلقائياً في المتصفح حتى تنتهي من الدفع.</span>
-              <button type="button" id="resetSessionBtn" class="btn btn-secondary">بدء طلب جديد</button>
-            </div>
           </div>
 
           <form id="receiptForm" class="form-panel">
@@ -266,25 +283,80 @@
             </div>
 
             <div class="form-actions">
-              <button type="submit" id="uploadReceiptBtn" class="btn btn-primary" disabled>إرسال الإيصال للفحص</button>
-              <button type="button" id="refreshOrderBtn" class="btn btn-secondary hidden-block">تحديث الحالة الآن</button>
+              <button type="submit" id="uploadReceiptBtn" class="btn btn-primary" disabled>إرسال الإيصال للمراجعة</button>
             </div>
 
-            <div id="checkoutStatus" class="status-banner" role="status" aria-live="polite">
-              اضغط «تأكيد الطلب والانتقال للدفع» في الخطوة السابقة لإنشاء كود طلبك.
-            </div>
-
-            <div id="aiResultBox" class="status-banner hidden-block"></div>
-
-            <div id="downloadArea" class="hidden-block">
-              <div id="downloadLinksList" class="download-list"></div>
-              <p class="pages-figure" id="downloadMeta"></p>
+            <div id="step3Status" class="status-banner" role="status" aria-live="polite">
+              بعد التحويل اختر صورة الإيصال ثم اضغط «إرسال الإيصال للمراجعة».
             </div>
           </form>
+        </div>
+
+        <div class="wizard-footer-nav">
+          <button type="button" id="backToStep2Btn" class="btn btn-secondary">السابق: تعديل البيانات</button>
+          <button type="button" id="resetSessionBtn" class="btn btn-secondary">بدء طلب جديد</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- الخطوة 4: التحقق والاستلام -->
+    <section id="wizardStep4" class="section-band wizard-step">
+      <div class="container">
+        <div class="section-head">
+          <h2>الخطوة 4: مراجعة الطلب واستلام المذكرات</h2>
+          <p>تتحدث هذه الصفحة تلقائياً كل بضع ثوانٍ، وبمجرد تأكيد التحويل ستظهر أزرار التحميل المباشر لملفات PDF الخاصة بك.</p>
+        </div>
+
+        <div class="form-panel">
+          <div class="bundle-status-row" style="border-top: 0; padding-top: 0;">
+            <div>
+              <div class="pages-figure">كود طلبك للمتابعة</div>
+              <strong id="finalOrderCode" class="price-figure">MWD</strong>
+            </div>
+            <button type="button" id="refreshOrderBtn" class="btn btn-secondary">تحديث الحالة الآن</button>
+          </div>
+
+          <div id="aiResultBox" class="status-banner hidden-block"></div>
+
+          <div id="checkoutStatus" class="status-banner" role="status" aria-live="polite">
+            جاري مراجعة الإيصال وتأكيد التحويل…
+          </div>
+
+          <div id="downloadArea" class="hidden-block">
+            <div id="downloadLinksList" class="download-list"></div>
+            <p class="pages-figure" id="downloadMeta"></p>
+          </div>
+        </div>
+
+        <div class="wizard-footer-nav">
+          <button type="button" id="backToStep3Btn" class="btn btn-secondary">العودة لرفع إيصال آخر</button>
+          <button type="button" id="startFreshBtn" class="btn btn-secondary">إنشاء طلب لمذكرة أخرى</button>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- نافذة تصفح الـ 7 صفحات المجانية من الخطوة 1 -->
+  <div id="demoModal" class="lightbox-backdrop hidden-block" role="dialog" aria-modal="true" aria-label="تصفح 7 صفحات مجانية">
+    <div class="demo-modal-panel">
+      <div class="viewer-toolbar">
+        <div>
+          <strong id="demoModalTitle">تصفح 7 صفحات مجانية</strong>
+          <div class="pages-figure" id="demoModalLabel">الغلاف الخارجي</div>
+        </div>
+        <div class="viewer-nav">
+          <button type="button" id="demoPrevBtn" class="btn btn-secondary" disabled>السابق</button>
+          <span id="demoCounter" class="pages-figure">1 / 7</span>
+          <button type="button" id="demoNextBtn" class="btn btn-secondary">التالي</button>
+          <button type="button" id="closeDemoModalBtn" class="btn btn-secondary">إغلاق</button>
+        </div>
+      </div>
+      <div class="viewer-stage">
+        <img id="demoMainImg" src="/media/static/nb_1_demo_1.jpg" alt="صفحة مجانية من المذكرة">
+      </div>
+      <div id="demoThumbs" class="viewer-thumbs"></div>
+    </div>
+  </div>
 
   <div id="lightboxModal" class="lightbox-backdrop hidden-block" role="dialog" aria-modal="true" aria-label="عرض الصفحة مكبرة">
     <div class="lightbox-bar">
@@ -298,9 +370,7 @@
     <div class="container footer-inner">
       <span>سلسلة المودة لمذكرات اللغة العربية</span>
       <div class="footer-links">
-        <a href="#catalog">المذكرات</a>
-        <a href="#customizer">التخصيص</a>
-        <a href="#checkout">الدفع والاستلام</a>
+        <a href="#top">العودة لأعلى الصفحة</a>
       </div>
     </div>
   </footer>

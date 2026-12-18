@@ -26,7 +26,7 @@
     <div class="container">
       <div class="section-head">
         <h2>لوحة إدارة الطلبات والإيصالات</h2>
-        <p>تعمل بالتوازي مع بوت تيليجرام لمراجعة التحويلات واعتماد الطلبات وإصدار المذكرات.</p>
+        <p>تعمل بالتوازي مع بوت تيليجرام لمراجعة التحويلات واعتماد الطلبات وإصدار المذكرات في الخلفية.</p>
       </div>
 
       <form id="adminLoginForm" class="form-panel admin-login-box">
@@ -66,9 +66,9 @@
           <div class="admin-filters" id="statusFilters">
             <button type="button" class="btn btn-secondary is-active-choice" data-filter="all">الكل</button>
             <button type="button" class="btn btn-secondary" data-filter="awaiting_admin">بانتظار الموافقة</button>
+            <button type="button" class="btn btn-secondary" data-filter="generating">قيد التجهيز</button>
             <button type="button" class="btn btn-secondary" data-filter="approved">معتمدة</button>
             <button type="button" class="btn btn-secondary" data-filter="rejected">مرفوضة</button>
-            <button type="button" class="btn btn-secondary" data-filter="pending_payment">بانتظار الإيصال</button>
           </div>
 
           <div class="bundle-actions">
@@ -77,6 +77,8 @@
             <button type="button" id="refreshBtn" class="btn btn-primary">تحديث</button>
           </div>
         </div>
+
+        <div id="adminActionBanner" class="status-banner hidden-block" role="status" style="margin-bottom: var(--space-4);"></div>
 
         <div class="table-scroll">
           <table class="admin-table">
@@ -115,6 +117,7 @@
     const dashboard = document.getElementById('adminDashboard');
     const logoutBtn = document.getElementById('logoutBtn');
     const statusBox = document.getElementById('adminStatus');
+    const actionBanner = document.getElementById('adminActionBanner');
     const tbody = document.getElementById('ordersTableBody');
     const searchInput = document.getElementById('searchOrdersInput');
     const receiptModal = document.getElementById('receiptModal');
@@ -123,11 +126,13 @@
 
     let allOrders = [];
     let activeFilter = 'all';
+    let autoRefreshTimer = null;
 
     const STATUS_LABELS = {
       pending_payment: 'بانتظار الإيصال',
       ai_reviewing: 'قيد فحص الذكاء الاصطناعي',
       awaiting_admin: 'بانتظار موافقتك',
+      generating: 'جاري تجهيز ملف PDF...',
       approved: 'معتمد وتم التسليم',
       rejected: 'مرفوض',
     };
@@ -141,11 +146,27 @@
       }
     }
 
+    function showActionMessage(msg, type = '') {
+      actionBanner.classList.remove('hidden-block', 'is-success', 'is-error');
+      if (type) actionBanner.classList.add(type);
+      actionBanner.textContent = msg;
+      statusBox.className = `status-banner ${type}`;
+      statusBox.textContent = msg;
+    }
+
+    function scheduleAutoRefreshIfGenerating() {
+      const hasGenerating = allOrders.some((o) => o.status === 'generating');
+      if (hasGenerating && !autoRefreshTimer) {
+        autoRefreshTimer = setInterval(loadDashboard, 4000);
+      } else if (!hasGenerating && autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+    }
+
     async function loadDashboard() {
       const pin = pinInput.value.trim();
       if (!pin) return;
-      statusBox.className = 'status-banner';
-      statusBox.textContent = 'جاري تحميل البيانات...';
 
       try {
         const [ordersRes, statsRes] = await Promise.all([
@@ -167,6 +188,7 @@
 
         allOrders = ordersData.orders || [];
         renderFilteredOrders();
+        scheduleAutoRefreshIfGenerating();
 
         const tgState = statsData.telegram_enabled ? 'تيليجرام متصل' : 'تيليجرام غير مفعل';
         const aiState = statsData.gemini_enabled ? 'Gemini مفعل' : 'فحص تجريبي محلي';
@@ -205,16 +227,23 @@
              <div>${ai.notes || ''}</div>`
           : 'لم يرفع إيصال';
 
-        const actions = o.status === 'approved'
-          ? `<div style="display:flex;flex-direction:column;gap:6px;">` +
-              (o.download_links || []).map((dl) =>
-                `<a class="btn btn-secondary" href="${apiUrl(dl.url)}">${dl.grade} PDF</a>`
-              ).join('') +
-            `</div>`
-          : `<div style="display:flex;gap:8px;flex-wrap:wrap;">
-               <button type="button" class="btn btn-primary" onclick="decide('${o.order_code}', 'approve')">موافقة وتوليد</button>
-               <button type="button" class="btn btn-danger" onclick="decide('${o.order_code}', 'reject')">رفض</button>
+        let actions = '';
+        if (o.status === 'approved') {
+          const dlButtons = (o.download_links || []).map((dl) =>
+            `<a class="btn btn-secondary" href="${apiUrl(dl.url)}">${dl.grade} PDF</a>`
+          ).join('');
+          const waBtn = o.whatsapp_url
+            ? `<a class="btn btn-primary" href="${o.whatsapp_url}" target="_blank" rel="noopener noreferrer">إرسال الرابط واتساب</a>`
+            : '';
+          actions = `<div style="display:flex;flex-direction:column;gap:6px;">${waBtn}${dlButtons}</div>`;
+        } else if (o.status === 'generating') {
+          actions = `<button type="button" class="btn btn-secondary" disabled>جاري تجهيز الملف...</button>`;
+        } else {
+          actions = `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+               <button type="button" class="btn btn-primary" onclick="decide('${o.order_code}', 'approve', this)">موافقة وتوليد</button>
+               <button type="button" class="btn btn-danger" onclick="decide('${o.order_code}', 'reject', this)">رفض</button>
              </div>`;
+        }
 
         return `
           <tr>
@@ -248,7 +277,7 @@
       receiptModal.classList.remove('hidden-block');
     };
 
-    window.decide = async function(code, action) {
+    window.decide = async function(code, action, btnEl) {
       let reason = 'رفض من لوحة الإدارة';
       if (action === 'reject') {
         const entered = window.prompt('سبب الرفض (يظهر للعميل):', 'لم يصل التحويل أو الإيصال غير واضح');
@@ -256,10 +285,15 @@
         if (entered.trim()) reason = entered.trim();
       }
 
-      statusBox.className = 'status-banner';
-      statusBox.textContent = action === 'approve'
-        ? `جاري توليد المذكرات الكاملة للطلب ${code}...`
-        : `جاري رفض الطلب ${code}...`;
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = action === 'approve' ? 'جاري البدء...' : 'جاري الرفض...';
+      }
+      showActionMessage(
+        action === 'approve'
+          ? `تم إرسال أمر التجهيز للطلب ${code}...`
+          : `جاري رفض الطلب ${code}...`
+      );
 
       try {
         const res = await fetch(apiUrl(`/api/admin/orders/${code}/${action}`), {
@@ -272,12 +306,11 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'فشل تنفيذ الإجراء');
-        statusBox.className = 'status-banner is-success';
-        statusBox.textContent = data.message;
+        showActionMessage(data.message, 'is-success');
         await loadDashboard();
       } catch (err) {
-        statusBox.className = 'status-banner is-error';
-        statusBox.textContent = err.message;
+        showActionMessage(err.message, 'is-error');
+        if (btnEl) btnEl.disabled = false;
       }
     };
 
@@ -295,8 +328,7 @@
     document.getElementById('refreshBtn').addEventListener('click', loadDashboard);
 
     document.getElementById('testTelegramBtn').addEventListener('click', async () => {
-      statusBox.className = 'status-banner';
-      statusBox.textContent = 'جاري إرسال رسالة اختبار إلى تيليجرام...';
+      showActionMessage('جاري إرسال رسالة اختبار إلى تيليجرام...');
       try {
         const res = await fetch(apiUrl('/api/admin/test-telegram'), {
           method: 'POST',
@@ -304,11 +336,9 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'فشل اختبار تيليجرام');
-        statusBox.className = 'status-banner is-success';
-        statusBox.textContent = data.detail;
+        showActionMessage(data.detail, 'is-success');
       } catch (err) {
-        statusBox.className = 'status-banner is-error';
-        statusBox.textContent = err.message;
+        showActionMessage(err.message, 'is-error');
       }
     });
 
@@ -321,9 +351,11 @@
 
     logoutBtn.addEventListener('click', () => {
       sessionStorage.removeItem(PIN_KEY);
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
       pinInput.value = '';
       dashboard.classList.add('hidden-block');
       logoutBtn.classList.add('hidden-block');
+      actionBanner.classList.add('hidden-block');
       statusBox.className = 'status-banner';
       statusBox.textContent = 'تم تسجيل الخروج.';
     });

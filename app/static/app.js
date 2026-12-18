@@ -1,27 +1,40 @@
 (() => {
-  const SESSION_KEY = 'almawadda_session_v1';
+  const SESSION_KEY = 'almawadda_session_v2';
   const API_BASE = (window.API_BASE || '').replace(/\/$/, '');
   const apiUrl = (path) => (!path || path.startsWith('http') ? path : `${API_BASE}${path}`);
 
   const state = {
     notebooks: [],
     bundle3Price: 280,
-    selectedIds: new Set([1]),
+    selectedIds: new Set(), // Empty by default so user chooses freely
+    currentStep: 1,
+    maxReachedStep: 1,
     activePreviewNotebookId: 1,
     viewerPages: [],
     viewerIndex: 0,
     isLivePreview: false,
+    demoPages: [],
+    demoIndex: 0,
     watermarkEdited: false,
     currentOrder: null,
     pollTimer: null,
   };
 
   const els = {
+    heroSection: document.getElementById('heroSection'),
+    heroQuickPreviewBtn: document.getElementById('heroQuickPreviewBtn'),
+    stepButtons: [...document.querySelectorAll('.wizard-step-btn')],
+    stepSections: [1, 2, 3, 4].map((n) => document.getElementById(`wizardStep${n}`)),
     catalogGrid: document.getElementById('catalogGrid'),
     topAddBundleBtn: document.getElementById('topAddBundleBtn'),
     bundleSummaryTitle: document.getElementById('bundleSummaryTitle'),
     bundleSummarySub: document.getElementById('bundleSummarySub'),
-    goToCustomizeBtn: document.getElementById('goToCustomizeBtn'),
+    step1CounterText: document.getElementById('step1CounterText'),
+    step1Error: document.getElementById('step1Error'),
+    toStep2Btn: document.getElementById('toStep2Btn'),
+    backToStep1Btn: document.getElementById('backToStep1Btn'),
+    backToStep2Btn: document.getElementById('backToStep2Btn'),
+    backToStep3Btn: document.getElementById('backToStep3Btn'),
     notebookSelect: document.getElementById('notebookSelect'),
     teacherName: document.getElementById('teacherName'),
     seriesName: document.getElementById('seriesName'),
@@ -44,6 +57,15 @@
     prevPageBtn: document.getElementById('prevPageBtn'),
     nextPageBtn: document.getElementById('nextPageBtn'),
     zoomStageBtn: document.getElementById('zoomStageBtn'),
+    demoModal: document.getElementById('demoModal'),
+    demoModalTitle: document.getElementById('demoModalTitle'),
+    demoModalLabel: document.getElementById('demoModalLabel'),
+    demoPrevBtn: document.getElementById('demoPrevBtn'),
+    demoNextBtn: document.getElementById('demoNextBtn'),
+    demoCounter: document.getElementById('demoCounter'),
+    demoMainImg: document.getElementById('demoMainImg'),
+    demoThumbs: document.getElementById('demoThumbs'),
+    closeDemoModalBtn: document.getElementById('closeDemoModalBtn'),
     lightboxModal: document.getElementById('lightboxModal'),
     lightboxImg: document.getElementById('lightboxImg'),
     lightboxCaption: document.getElementById('lightboxCaption'),
@@ -63,8 +85,11 @@
     receiptPreviewBox: document.getElementById('receiptPreviewBox'),
     receiptPreviewImg: document.getElementById('receiptPreviewImg'),
     uploadReceiptBtn: document.getElementById('uploadReceiptBtn'),
-    refreshOrderBtn: document.getElementById('refreshOrderBtn'),
+    step3Status: document.getElementById('step3Status'),
     resetSessionBtn: document.getElementById('resetSessionBtn'),
+    startFreshBtn: document.getElementById('startFreshBtn'),
+    finalOrderCode: document.getElementById('finalOrderCode'),
+    refreshOrderBtn: document.getElementById('refreshOrderBtn'),
     checkoutStatus: document.getElementById('checkoutStatus'),
     aiResultBox: document.getElementById('aiResultBox'),
     downloadArea: document.getElementById('downloadArea'),
@@ -76,6 +101,8 @@
     try {
       const payload = {
         selectedIds: [...state.selectedIds],
+        currentStep: state.currentStep,
+        maxReachedStep: state.maxReachedStep,
         activePreviewNotebookId: state.activePreviewNotebookId,
         teacherName: els.teacherName.value,
         seriesName: els.seriesName.value,
@@ -87,15 +114,14 @@
       };
       localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
     }
   }
 
   function loadSavedSession() {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw);
+      return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
@@ -106,6 +132,31 @@
       localStorage.removeItem(SESSION_KEY);
     } catch {
       // Ignore
+    }
+  }
+
+  function goToStep(stepNum, scrollTop = true) {
+    const step = Math.max(1, Math.min(4, Number(stepNum)));
+    state.currentStep = step;
+    state.maxReachedStep = Math.max(state.maxReachedStep, step);
+
+    // Show hero on Step 1; focus solely on the active step on Steps 2..4
+    els.heroSection.classList.toggle('hidden-block', step > 1);
+
+    els.stepSections.forEach((sec, idx) => {
+      sec.classList.toggle('is-active', idx + 1 === step);
+    });
+
+    els.stepButtons.forEach((btn) => {
+      const target = Number(btn.dataset.stepTarget);
+      btn.classList.toggle('is-active', target === step);
+      btn.classList.toggle('is-done', target < step);
+      btn.disabled = target > state.maxReachedStep;
+    });
+
+    saveSession();
+    if (scrollTop) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 
@@ -125,12 +176,28 @@
     return t.startsWith('إعداد') ? t : `إعداد ${t}`;
   }
 
+  function syncPreviewNotebookChoices() {
+    const chosen = getSelectedNotebooks();
+    const list = chosen.length ? chosen : state.notebooks;
+    if (!list.length) return;
+    const prevId = Number(state.activePreviewNotebookId);
+    const exists = list.some((n) => n.id === prevId);
+    const nextId = exists ? prevId : list[0].id;
+    els.notebookSelect.innerHTML = list
+      .map((n) => `<option value="${n.id}">${n.grade} (${n.pages_count} صفحة — ${n.price} ج.م)</option>`)
+      .join('');
+    els.notebookSelect.value = String(nextId);
+    if (nextId !== state.activePreviewNotebookId || !state.viewerPages.length) {
+      state.isLivePreview = false;
+      loadFreePreviewForNotebook(nextId);
+    }
+  }
+
   function syncHeroAndSummary() {
     const teacherRaw = els.teacherName.value.trim();
     const seriesRaw = els.seriesName.value.trim();
     const phoneRaw = els.phoneInput.value.trim();
 
-    // Hero live cover shows sample branding until user types their own
     els.heroPreviewSeries.textContent = seriesRaw || 'سلسلة المودة';
     els.heroPreviewTeacher.textContent = formatPrepLabel(teacherRaw || 'أستاذ / حمدي مريم');
     els.heroPreviewPhone.textContent = phoneRaw || '01090301110';
@@ -141,30 +208,35 @@
 
     if (els.topAddBundleBtn) {
       els.topAddBundleBtn.textContent = isFullBundle
-        ? 'تمت إضافة المذكرات الثلاثة (280 ج.م)'
+        ? 'تم اختيار الثلاث مذكرات (280 ج.م)'
         : '+ إضافة الثلاث مذكرات معاً';
       els.topAddBundleBtn.classList.toggle('is-active-choice', isFullBundle);
     }
 
     if (chosen.length === 0) {
       els.bundleSummaryTitle.textContent = 'لم تختر أي مذكرة بعد';
-      els.bundleSummarySub.textContent = 'اختر مذكرة بـ 100 ج.م أو اختر الثلاث معاً بـ 280 ج.م.';
+      els.bundleSummarySub.textContent = 'اختر صفاً واحداً أو أكثر من البطاقات بالأسفل، أو اضغط «+ إضافة الثلاث مذكرات معاً» بـ 280 ج.م.';
+      els.step1CounterText.textContent = 'المختار: 0 مذكرة';
       els.sumNotebook.textContent = 'لم يتم اختيار مذكرة';
     } else if (isFullBundle) {
       els.bundleSummaryTitle.textContent = `المختار: الباقة الكاملة (3 مذكرات) بسعر ${total} ج.م بدلاً من 300 ج.م`;
-      els.bundleSummarySub.textContent = 'تم تفعيل التوفير (20 ج.م) — ستستلم المذكرات الثلاث باسمك.';
+      els.bundleSummarySub.textContent = 'تم تفعيل العرض الخاص (توفير 20 ج.م) — اضغط «التالي» لكتابة اسمك.';
+      els.step1CounterText.textContent = `المختار: 3 مذكرات — الإجمالي ${total} ج.م`;
       els.sumNotebook.textContent = 'الباقة الكاملة (الأول + الثاني + الثالث الإعدادي)';
+      els.step1Error.classList.add('hidden-block');
     } else {
       const names = chosen.map((n) => n.grade).join(' + ');
       els.bundleSummaryTitle.textContent = `المختار: ${names} (${total} ج.م)`;
-      els.bundleSummarySub.textContent = `أضف باقي الصفوف لتحصل على الثلاث معاً بـ ${state.bundle3Price} ج.م بدلاً من 300 ج.م.`;
+      els.bundleSummarySub.textContent = `يمكنك إضافة باقي الصفوف للحصول على الثلاث معاً بـ ${state.bundle3Price} ج.م أو الضغط على «التالي».`;
+      els.step1CounterText.textContent = `المختار: ${chosen.length} مذكرة — الإجمالي ${total} ج.م`;
       els.sumNotebook.textContent = names;
+      els.step1Error.classList.add('hidden-block');
     }
 
     els.sumAmount.textContent = `${total} ج.م`;
     els.sumTeacher.textContent = teacherRaw || 'لم يُكتب بعد';
     els.sumSeriesPhone.textContent = [seriesRaw, phoneRaw].filter(Boolean).join(' | ') || 'لم يُكتبا بعد';
-    els.proceedOrderBtn.disabled = chosen.length === 0;
+    syncPreviewNotebookChoices();
   }
 
   function syncWatermarkDefault(force = false) {
@@ -175,14 +247,11 @@
     els.watermarkText.value = [series, teacher, phone].filter(Boolean).join(' — ');
   }
 
-  function selectAllBundle(scrollToCatalog = false) {
+  function selectAllBundle() {
     state.selectedIds = new Set(state.notebooks.map((n) => n.id));
     renderCatalog();
     syncHeroAndSummary();
     saveSession();
-    if (scrollToCatalog) {
-      document.getElementById('catalog').scrollIntoView({ behavior: 'smooth' });
-    }
   }
 
   function renderCatalog() {
@@ -203,7 +272,7 @@
               </div>
               <div class="notebook-btn-row">
                 <button type="button" class="btn btn-secondary toggle-nb-btn ${isChecked ? 'is-active-choice' : ''}" data-id="${nb.id}">
-                  ${isChecked ? 'مختارة في الطلب' : '+ إضافة للطلب'}
+                  ${isChecked ? 'مختارة (اضغط للإلغاء)' : '+ اختيار هذه المذكرة'}
                 </button>
                 <button type="button" class="btn btn-secondary demo-nb-btn" data-id="${nb.id}">
                   تصفح 7 صفحات مجانية
@@ -219,9 +288,7 @@
       btn.addEventListener('click', () => {
         const id = Number(btn.dataset.id);
         if (state.selectedIds.has(id)) {
-          if (state.selectedIds.size > 1) {
-            state.selectedIds.delete(id);
-          }
+          state.selectedIds.delete(id);
         } else {
           state.selectedIds.add(id);
         }
@@ -233,29 +300,56 @@
 
     els.catalogGrid.querySelectorAll('.demo-nb-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = Number(btn.dataset.id);
-        state.selectedIds.add(id);
-        state.isLivePreview = false;
-        loadFreePreviewForNotebook(id);
-        renderCatalog();
-        syncHeroAndSummary();
-        saveSession();
-        document.getElementById('customizer').scrollIntoView({ behavior: 'smooth' });
+        openDemoModal(Number(btn.dataset.id));
+      });
+    });
+  }
+
+  function openDemoModal(nbId) {
+    const nb = state.notebooks.find((n) => n.id === nbId);
+    if (!nb) return;
+    state.demoPages = (nb.demo_pages && nb.demo_pages.length)
+      ? nb.demo_pages
+      : [{ url: nb.cover_url, label: 'الغلاف الخارجي', page_num: '1' }];
+    state.demoIndex = 0;
+    els.demoModalTitle.textContent = `7 صفحات مجانية: ${nb.grade}`;
+    renderDemoModal();
+    els.demoModal.classList.remove('hidden-block');
+  }
+
+  function renderDemoModal() {
+    if (!state.demoPages.length) return;
+    const total = state.demoPages.length;
+    const idx = Math.max(0, Math.min(state.demoIndex, total - 1));
+    state.demoIndex = idx;
+    const cur = state.demoPages[idx];
+    els.demoMainImg.src = apiUrl(cur.url);
+    els.demoModalLabel.textContent = `${cur.label} (صفحة ${cur.page_num || idx + 1})`;
+    els.demoCounter.textContent = `${idx + 1} / ${total}`;
+    els.demoPrevBtn.disabled = idx === 0;
+    els.demoNextBtn.disabled = idx >= total - 1;
+    els.demoThumbs.innerHTML = state.demoPages.map((p, i) => `
+      <button type="button" class="thumb-btn ${i === idx ? 'is-active' : ''}" data-demo-index="${i}" aria-label="عرض ${p.label}">
+        <img src="${apiUrl(p.url)}" alt="${p.label}">
+      </button>
+    `).join('');
+    els.demoThumbs.querySelectorAll('.thumb-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.demoIndex = Number(b.dataset.demoIndex);
+        renderDemoModal();
       });
     });
   }
 
   function loadFreePreviewForNotebook(nbId) {
     state.activePreviewNotebookId = nbId;
-    els.notebookSelect.value = String(nbId);
     const nb = state.notebooks.find((n) => n.id === nbId);
     if (!nb) return;
-
     state.viewerPages = (nb.demo_pages && nb.demo_pages.length)
       ? nb.demo_pages
       : [{ url: nb.cover_url, label: 'الغلاف الخارجي', page_num: '1' }];
     state.viewerIndex = 0;
-    els.viewerPageTitle.textContent = `معاينة مجانية: ${nb.grade} (${state.viewerPages.length} صفحات)`;
+    els.viewerPageTitle.textContent = `معاينة مجانية: ${nb.grade}`;
     renderViewer();
   }
 
@@ -289,6 +383,7 @@
 
   async function runPreview(e) {
     e.preventDefault();
+    if (!els.customizerForm.reportValidity()) return;
     saveSession();
     els.previewBtn.disabled = true;
     els.customizerStatus.className = 'status-banner';
@@ -326,19 +421,17 @@
     }
   }
 
-  async function createOrderAndScroll() {
-    if (!els.customizerForm.reportValidity()) {
-      document.getElementById('customizer').scrollIntoView({ behavior: 'smooth' });
+  async function createOrderAndGoToStep3() {
+    if (!els.customizerForm.reportValidity()) return;
+    const ids = [...state.selectedIds].sort((a, b) => a - b);
+    if (!ids.length) {
+      goToStep(1);
       return;
     }
-    const ids = [...state.selectedIds].sort((a, b) => a - b);
-    if (!ids.length) return;
 
     els.proceedOrderBtn.disabled = true;
-    els.checkoutStatus.className = 'status-banner';
-    els.checkoutStatus.textContent = 'جاري تسجيل الطلب...';
-    els.aiResultBox.classList.add('hidden-block');
-    els.downloadArea.classList.add('hidden-block');
+    els.customizerStatus.className = 'status-banner';
+    els.customizerStatus.textContent = 'جاري تجهيز طلبك والانتقال لصفحة الدفع...';
 
     try {
       const res = await fetch(apiUrl('/api/orders'), {
@@ -357,17 +450,18 @@
       if (!res.ok) throw new Error(data.detail || 'تعذر إنشاء الطلب');
 
       state.currentOrder = data.order;
-      saveSession();
       els.sumOrderCode.textContent = data.order.order_code;
       els.sumAmount.textContent = `${data.order.amount} ج.م`;
+      els.finalOrderCode.textContent = data.order.order_code;
       els.uploadReceiptBtn.disabled = false;
-      els.refreshOrderBtn.classList.remove('hidden-block');
-      els.checkoutStatus.className = 'status-banner is-success';
-      els.checkoutStatus.textContent = `تم حفظ طلبك (${data.order.order_code}) بمبلغ ${data.order.amount} ج.م. اضغط على رابط إنستاباي أو فودافون كاش للتحويل ثم ارفع صورة الإيصال.`;
-      document.getElementById('checkout').scrollIntoView({ behavior: 'smooth' });
+      els.aiResultBox.classList.add('hidden-block');
+      els.downloadArea.classList.add('hidden-block');
+      els.step3Status.className = 'status-banner is-success';
+      els.step3Status.textContent = `تم إنشاء طلبك (${data.order.order_code}) بمبلغ ${data.order.amount} ج.م. حوّل المبلغ ثم ارفع صورة الإيصال.`;
+      goToStep(3);
     } catch (err) {
-      els.checkoutStatus.className = 'status-banner is-error';
-      els.checkoutStatus.textContent = err.message;
+      els.customizerStatus.className = 'status-banner is-error';
+      els.customizerStatus.textContent = err.message;
     } finally {
       els.proceedOrderBtn.disabled = false;
     }
@@ -380,8 +474,8 @@
     if (!file) return;
 
     els.uploadReceiptBtn.disabled = true;
-    els.checkoutStatus.className = 'status-banner';
-    els.checkoutStatus.textContent = 'جاري رفع الإيصال وفحصه بالذكاء الاصطناعي...';
+    els.step3Status.className = 'status-banner';
+    els.step3Status.textContent = 'جاري رفع الإيصال وفحصه...';
 
     try {
       const fd = new FormData();
@@ -394,26 +488,25 @@
       if (!res.ok) throw new Error(data.detail || 'فشل رفع الإيصال');
 
       state.currentOrder = data.order;
-      saveSession();
       const ai = data.ai_result || {};
+      els.finalOrderCode.textContent = data.order.order_code;
       els.aiResultBox.classList.remove('hidden-block');
       els.aiResultBox.className = `status-banner ${ai.accepted_by_ai ? 'is-success' : 'is-error'}`;
-      els.aiResultBox.textContent = `نتيجة الفحص الآلي: ${ai.notes || ''} (رقم المرجع: ${ai.reference_number || 'غير متاح'})`;
+      els.aiResultBox.textContent = `نتيجة الفحص المبدئي: ${ai.notes || ''} (رقم المرجع: ${ai.reference_number || 'غير متاح'})`;
 
       if (data.order.status === 'awaiting_admin') {
         els.checkoutStatus.className = 'status-banner is-success';
-        els.checkoutStatus.textContent = data.telegram_sent
-          ? 'تم قبول الإيصال مبدئياً وإرساله للمراجعة عبر تيليجرام. تتحدث الصفحة تلقائياً فور الاعتماد.'
-          : 'تم قبول الإيصال مبدئياً وهو بانتظار الاعتماد من لوحة المراجعة (/admin) أو تيليجرام.';
+        els.checkoutStatus.textContent = 'تم استلام الإيصال بنجاح، وبمجرد تأكيد التحويل سيبدأ تجهيز ملفات PDF تلقائياً هنا (كما يمكننا إرسال الرابط لك على واتساب).';
+        goToStep(4);
         startPolling(data.order.order_code);
       } else {
-        els.checkoutStatus.className = 'status-banner is-error';
-        els.checkoutStatus.textContent = 'لم يتم قبول الإيصال. يمكنك التأكد من الصورة وإعادة المحاولة.';
+        els.step3Status.className = 'status-banner is-error';
+        els.step3Status.textContent = ai.notes || 'لم يتم قبول الإيصال. يرجى التأكد من الصورة والمحاولة مرة أخرى.';
         els.uploadReceiptBtn.disabled = false;
       }
     } catch (err) {
-      els.checkoutStatus.className = 'status-banner is-error';
-      els.checkoutStatus.textContent = err.message;
+      els.step3Status.className = 'status-banner is-error';
+      els.step3Status.textContent = err.message;
       els.uploadReceiptBtn.disabled = false;
     }
   }
@@ -427,42 +520,46 @@
       state.currentOrder = order;
       els.sumOrderCode.textContent = order.order_code;
       els.sumAmount.textContent = `${order.amount} ج.م`;
-      els.refreshOrderBtn.classList.remove('hidden-block');
+      els.finalOrderCode.textContent = order.order_code;
 
       if (order.status === 'pending_payment') {
         els.uploadReceiptBtn.disabled = false;
-        els.checkoutStatus.className = 'status-banner is-success';
-        els.checkoutStatus.textContent = `تم استرجاع طلبك المحفوظ (${order.order_code}). ارفع صورة إيصال التحويل لإتمام الطلب.`;
+        els.step3Status.className = 'status-banner is-success';
+        els.step3Status.textContent = `تم استرجاع طلبك المحفوظ (${order.order_code}). ارفع صورة الإيصال لإتمام الطلب.`;
       } else if (order.status === 'awaiting_admin') {
         els.uploadReceiptBtn.disabled = true;
         els.checkoutStatus.className = 'status-banner is-success';
-        els.checkoutStatus.textContent = `طلبك (${order.order_code}) قيد المراجعة النهائية، وسيظهر التحميل هنا تلقائياً.`;
+        els.checkoutStatus.textContent = `طلبك (${order.order_code}) بانتظار تأكيد التحويل... ستظهر ملفات التحميل هنا تلقائياً.`;
+        startPolling(order.order_code);
+      } else if (order.status === 'generating') {
+        els.checkoutStatus.className = 'status-banner is-success';
+        els.checkoutStatus.textContent = 'تم تأكيد التحويل! جاري الآن طباعة اسمك وعلامتك المائية وتجهيز ملف PDF...';
         startPolling(order.order_code);
       } else if (order.status === 'approved' && data.download_links && data.download_links.length) {
         stopPolling();
         els.checkoutStatus.className = 'status-banner is-success';
-        els.checkoutStatus.textContent = 'تمت الموافقة وتوليد مذكراتك الكاملة بنجاح!';
+        els.checkoutStatus.textContent = 'مبروك! تم تجهيز مذكراتك الكاملة بنجاح. اضغط للتحميل:';
         els.downloadLinksList.innerHTML = data.download_links.map((item) => `
           <a href="${apiUrl(item.url)}" class="btn btn-primary" download>
             تحميل مذكرة ${item.grade} (${item.pages_count} صفحة PDF)
           </a>
         `).join('');
-        els.downloadMeta.textContent = `كود الطلب: ${order.order_code} — رابط التحميل مؤقت وآمن.`;
+        els.downloadMeta.textContent = `كود الطلب: ${order.order_code} — رابط التحميل صالح لمدة 24 ساعة.`;
         els.downloadArea.classList.remove('hidden-block');
       } else if (order.status === 'rejected') {
         stopPolling();
         els.checkoutStatus.className = 'status-banner is-error';
-        els.checkoutStatus.textContent = `تم رفض الطلب: ${order.admin_note || 'يرجى إعادة رفع صورة الإيصال'}`;
+        els.checkoutStatus.textContent = `لم يتم اعتماد الإيصال: ${order.admin_note || 'يرجى العودة ورفع صورة إيصال واضحة'}`;
         els.uploadReceiptBtn.disabled = false;
       }
     } catch {
-      // Ignore transient errors
+      // Ignore transient polling errors
     }
   }
 
   function startPolling(code) {
     stopPolling();
-    state.pollTimer = setInterval(() => checkOrderStatus(code), 4000);
+    state.pollTimer = setInterval(() => checkOrderStatus(code), 3000);
   }
 
   function stopPolling() {
@@ -472,24 +569,27 @@
     }
   }
 
-  function setupScrollStepHighlight() {
-    const sections = ['catalog', 'customizer', 'checkout']
-      .map((id) => document.getElementById(id))
-      .filter(Boolean);
-    const links = document.querySelectorAll('[data-step-link]');
-    if (!('IntersectionObserver' in window) || !sections.length) return;
-
-    const obs = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          links.forEach((lnk) => {
-            lnk.classList.toggle('is-current-step', lnk.dataset.stepLink === entry.target.id);
-          });
-        }
-      }
-    }, { rootMargin: '-30% 0px -55% 0px' });
-
-    sections.forEach((sec) => obs.observe(sec));
+  function resetAll() {
+    stopPolling();
+    clearSavedSession();
+    state.currentOrder = null;
+    state.watermarkEdited = false;
+    state.selectedIds = new Set();
+    state.maxReachedStep = 1;
+    els.teacherName.value = '';
+    els.seriesName.value = '';
+    els.phoneInput.value = '';
+    els.watermarkText.value = '';
+    els.heroQuickTeacher.value = '';
+    els.receiptInput.value = '';
+    els.receiptPreviewBox.classList.add('hidden-block');
+    els.aiResultBox.classList.add('hidden-block');
+    els.downloadArea.classList.add('hidden-block');
+    els.sumOrderCode.textContent = 'بانتظار إنشاء الطلب';
+    els.uploadReceiptBtn.disabled = true;
+    renderCatalog();
+    syncHeroAndSummary();
+    goToStep(1);
   }
 
   async function init() {
@@ -514,14 +614,10 @@
       }
 
       state.notebooks = nbData.notebooks || [];
-      els.notebookSelect.innerHTML = state.notebooks
-        .map((n) => `<option value="${n.id}">${n.grade} (${n.pages_count} صفحة — ${n.price} ج.م)</option>`)
-        .join('');
 
-      // Restore only what the user actually entered in this browser session
       const saved = loadSavedSession();
       if (saved) {
-        if (Array.isArray(saved.selectedIds) && saved.selectedIds.length) {
+        if (Array.isArray(saved.selectedIds)) {
           state.selectedIds = new Set(saved.selectedIds.map(Number));
         }
         if (saved.activePreviewNotebookId) {
@@ -537,28 +633,54 @@
           syncWatermarkDefault(true);
         }
         if (saved.watermarkOpacity) els.opacitySelect.value = saved.watermarkOpacity;
+        if (saved.maxReachedStep) state.maxReachedStep = Number(saved.maxReachedStep);
       }
 
-      loadFreePreviewForNotebook(state.activePreviewNotebookId || state.notebooks[0]?.id || 1);
       renderCatalog();
       syncHeroAndSummary();
-      setupScrollStepHighlight();
+
+      if (saved && saved.currentStep && saved.currentStep > 1 && state.selectedIds.size > 0) {
+        goToStep(saved.currentStep, false);
+      } else {
+        goToStep(1, false);
+      }
 
       if (saved && saved.orderCode) {
         await checkOrderStatus(saved.orderCode);
       }
     } catch {
       els.customizerStatus.className = 'status-banner is-error';
-      els.customizerStatus.textContent = 'تعذر الاتصال بالخادم المحلي.';
+      els.customizerStatus.textContent = 'تعذر الاتصال بالخادم.';
     }
   }
 
-  // Event bindings
-  els.topAddBundleBtn.addEventListener('click', () => selectAllBundle(false));
-
-  els.goToCustomizeBtn.addEventListener('click', () => {
-    document.getElementById('customizer').scrollIntoView({ behavior: 'smooth' });
+  // Wizard Step Navigation
+  els.stepButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = Number(btn.dataset.stepTarget);
+      if (target <= state.maxReachedStep) {
+        goToStep(target);
+      }
+    });
   });
+
+  els.toStep2Btn.addEventListener('click', () => {
+    if (state.selectedIds.size === 0) {
+      els.step1Error.textContent = 'اختر مذكرة واحدة على الأقل (أو اضغط على «+ إضافة الثلاث مذكرات معاً») للمتابعة.';
+      els.step1Error.classList.remove('hidden-block');
+      return;
+    }
+    els.step1Error.classList.add('hidden-block');
+    syncPreviewNotebookChoices();
+    goToStep(2);
+  });
+
+  els.backToStep1Btn.addEventListener('click', () => goToStep(1));
+  els.backToStep2Btn.addEventListener('click', () => goToStep(2));
+  els.backToStep3Btn.addEventListener('click', () => goToStep(3));
+
+  els.topAddBundleBtn.addEventListener('click', selectAllBundle);
+  els.heroQuickPreviewBtn.addEventListener('click', () => openDemoModal(1));
 
   els.heroQuickTeacher.addEventListener('input', () => {
     els.teacherName.value = els.heroQuickTeacher.value;
@@ -606,14 +728,30 @@
     els.lightboxModal.classList.remove('hidden-block');
   });
 
+  els.demoPrevBtn.addEventListener('click', () => {
+    state.demoIndex = Math.max(0, state.demoIndex - 1);
+    renderDemoModal();
+  });
+
+  els.demoNextBtn.addEventListener('click', () => {
+    state.demoIndex = Math.min(state.demoPages.length - 1, state.demoIndex + 1);
+    renderDemoModal();
+  });
+
+  els.closeDemoModalBtn.addEventListener('click', () => {
+    els.demoModal.classList.add('hidden-block');
+  });
+
+  els.demoModal.addEventListener('click', (e) => {
+    if (e.target === els.demoModal) els.demoModal.classList.add('hidden-block');
+  });
+
   els.closeLightboxBtn.addEventListener('click', () => {
     els.lightboxModal.classList.add('hidden-block');
   });
 
   els.lightboxModal.addEventListener('click', (e) => {
-    if (e.target === els.lightboxModal) {
-      els.lightboxModal.classList.add('hidden-block');
-    }
+    if (e.target === els.lightboxModal) els.lightboxModal.classList.add('hidden-block');
   });
 
   els.receiptInput.addEventListener('change', () => {
@@ -630,32 +768,11 @@
     reader.readAsDataURL(file);
   });
 
-  els.resetSessionBtn.addEventListener('click', () => {
-    stopPolling();
-    clearSavedSession();
-    state.currentOrder = null;
-    state.watermarkEdited = false;
-    state.selectedIds = new Set([1]);
-    els.teacherName.value = '';
-    els.seriesName.value = '';
-    els.phoneInput.value = '';
-    els.watermarkText.value = '';
-    els.heroQuickTeacher.value = '';
-    els.sumOrderCode.textContent = 'اضغط «تأكيد الطلب» بالأعلى';
-    els.uploadReceiptBtn.disabled = true;
-    els.refreshOrderBtn.classList.add('hidden-block');
-    els.aiResultBox.classList.add('hidden-block');
-    els.downloadArea.classList.add('hidden-block');
-    els.receiptPreviewBox.classList.add('hidden-block');
-    els.receiptInput.value = '';
-    els.checkoutStatus.className = 'status-banner';
-    els.checkoutStatus.textContent = 'تم بدء جلسة جديدة. اختر المذكرات ثم اضغط «تأكيد الطلب».';
-    renderCatalog();
-    syncHeroAndSummary();
-  });
+  els.resetSessionBtn.addEventListener('click', resetAll);
+  els.startFreshBtn.addEventListener('click', resetAll);
 
   els.customizerForm.addEventListener('submit', runPreview);
-  els.proceedOrderBtn.addEventListener('click', createOrderAndScroll);
+  els.proceedOrderBtn.addEventListener('click', createOrderAndGoToStep3);
   els.receiptForm.addEventListener('submit', uploadReceipt);
   els.refreshOrderBtn.addEventListener('click', () => {
     if (state.currentOrder) checkOrderStatus(state.currentOrder.order_code);
