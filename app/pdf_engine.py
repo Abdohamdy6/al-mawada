@@ -44,7 +44,7 @@ def _resolve_font_archive() -> tuple[fitz.Archive, str, str, str]:
 
 FONT_ARCHIVE, FONT_DISPLAY_NAME, FONT_BOLD_NAME, FONT_REG_NAME = _resolve_font_archive()
 
-# All 18 source PDFs (kept strictly read-only on disk)
+# All 19 source PDFs (kept strictly read-only on disk)
 PDF_SOURCES: dict[str, Path] = {
     "1": WORKSPACE_ROOT / "1.pdf",
     "2": WORKSPACE_ROOT / "2.pdf",
@@ -61,12 +61,13 @@ PDF_SOURCES: dict[str, Path] = {
     "rel_1": NEW_PDF_DIR / "1 rel.pdf",
     "rel_2": NEW_PDF_DIR / "2 rel.pdf",
     "rel_3": NEW_PDF_DIR / "3 rel.pdf",
+    "rel_5": NEW_PDF_DIR / "5 rel.pdf",
     "exam_1": NEW_PDF_DIR / "exam1.pdf",
     "exam_2": NEW_PDF_DIR / "exam2.pdf",
     "exam_3": NEW_PDF_DIR / "exam3.pdf",
 }
 
-# Product catalog ID (1..15) -> list of (file_key, clean Arabic label for download buttons & filenames)
+# Product catalog ID (1..16) -> list of (file_key, clean Arabic label for download buttons & filenames)
 PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     1: [("1", "مذكرة المراجعة الشاملة — الصف الأول الإعدادي")],
     2: [("2", "مذكرة المراجعة الشاملة — الصف الثاني الإعدادي")],
@@ -92,6 +93,7 @@ PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     13: [("exam_3", "الامتحانات الشاملة — الصف الثالث الإعدادي")],
     14: [("4", "مذكرة المراجعة الشاملة — الصف الرابع الابتدائي")],
     15: [("5", "مذكرة المراجعة الشاملة — الصف الخامس الابتدائي")],
+    16: [("rel_5", "مذكرة التربية الدينية — الصف الخامس الابتدائي")],
 }
 
 ALL_PRODUCT_IDS: tuple[int, ...] = tuple(PRODUCT_FILES.keys())
@@ -232,6 +234,15 @@ SHOWCASE_FILE_PAGES: dict[int, list[tuple[str, int, str]]] = {
         ("5", 37, "بنك أسئلة الوحدة الثانية"),
         ("5", 78, "نموذج امتحان نهائي"),
         ("5", 95, "نموذج الإجابة الشامل"),
+    ],
+    16: [
+        ("rel_5", 0, "الغلاف الخارجي"),
+        ("rel_5", 1, "الدرس الأول — العقيدة"),
+        ("rel_5", 5, "قسم القرآن والتجويد"),
+        ("rel_5", 15, "قسم العبادات والسير"),
+        ("rel_5", 24, "بنك الأسئلة المتنوعة"),
+        ("rel_5", 32, "اختبار شامل على المنهج"),
+        ("rel_5", 40, "نموذج الإجابة الشامل"),
     ],
 }
 
@@ -540,6 +551,8 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
             fitz.Rect(178, 46, 417, 108),
             fitz.Rect(145, 654, 450, 752),
         ]
+    elif file_key == "rel_5":
+        cover_rects = [fitz.Rect(112, 429, 482, 498)]
     elif file_key.startswith("rel_"):
         cover_rects = [fitz.Rect(90, 52, 505, 102)]
         if file_key == "rel_1":
@@ -598,6 +611,9 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
             rects.append(fitz.Rect(15, 813, 580, 841))
             if pi == 118:
                 rects.append(fitz.Rect(40, 26, 555, 85))
+        elif file_key == "rel_5":
+            # Keep left title and centered bottom "صفحة X من 45" untouched
+            rects.append(fitz.Rect(370, 4, 572, 28))
         elif file_key.startswith("rel_"):
             # Keep left page counter (x < 130); redact right/center footer branding + poem
             rects.append(fitz.Rect(132, 794, 565, 823))
@@ -1035,6 +1051,15 @@ def _stamp_file_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
+    elif file_key == "rel_5":
+        page.insert_htmlbox(
+            fitz.Rect(112, 429, 482, 498),
+            f'<div style="font-family:\'ArDisplay\';font-size:16pt;color:#B91C1C;line-height:1.2;">{s_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:15.5pt;color:#0F294A;margin-top:2px;line-height:1.2;">{t_prep_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:12pt;color:#1D4ED8;margin-top:2px;line-height:1.2;">للتواصل: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
     elif file_key.startswith("rel_"):
         page.insert_htmlbox(
             fitz.Rect(70, 56, 525, 98),
@@ -1232,6 +1257,15 @@ def _stamp_file_inner(
             page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
         else:
             footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+    elif file_key == "rel_5":
+        if header_img is not None:
+            hdr_bytes, hdr_xref = header_img
+            h_rect = fitz.Rect(312, 6, 567, 26)
+            if hdr_xref:
+                page.insert_image(h_rect, xref=hdr_xref, overlay=True, keep_proportion=True)
+            else:
+                hdr_xref = page.insert_image(h_rect, stream=hdr_bytes, overlay=True, keep_proportion=True)
+            header_img = (hdr_bytes, hdr_xref)
     elif file_key.startswith("rel_"):
         if page_num == 49 or page_num == total_pages:
             css_rel = f"""
@@ -1555,6 +1589,9 @@ def _build_header_png_for_file(
             align="right",
             font_size_pt=9.6,
         )
+    if file_key == "rel_5":
+        hdr_text = f"{series_name.strip()} — {teacher_name.strip()} | {phone.strip()}"
+        return _make_footer_png(hdr_text, "#1D4ED8", 255, 20, align="right", font_size_pt=8.8)
     if file_key == "exam_3":
         hdr_text = f"{series_name.strip()} — {teacher_name.strip()} | {phone.strip()}"
         return _make_footer_png(hdr_text, "#FEF08A", 225, 19, align="right", font_size_pt=7.8)
@@ -1576,6 +1613,8 @@ def _build_footer_png_for_file(file_key: str, series_name: str, teacher_name: st
     if file_key == "2":
         footer_text = f"{series_name.strip()} | {teacher_name.strip()} | {phone.strip()}"
         return _make_footer_png(footer_text, "#15365C", 328, 21, align="left", font_size_pt=8.8)
+    if file_key == "rel_5":
+        return b""
     if file_key.startswith("rel_"):
         footer_text = f"{series_name.strip()}  |  {_format_prep_label(teacher_name)}  |  ت: {phone.strip()}"
         return _make_footer_png(footer_text, "#14532D", 422, 22, align="right", font_size_pt=8.8)

@@ -392,6 +392,25 @@ def init_db() -> None:
                 "/media/static/nb_15_cover.jpg",
                 "/media/static/nb_15_inner.jpg",
             ),
+            (
+                16,
+                "religion",
+                "التربية الدينية الإسلامية",
+                "الصف الخامس الابتدائي",
+                "الفصل الدراسي الأول 2026 / 2027",
+                45,
+                50,
+                "شرح وتدريبات كتاب المدرسة (س و ج) + 300 سؤال متنوع + 10 اختبارات شاملة بالإجابة.",
+                json.dumps(
+                    [
+                        "45 صفحة شاملة الوحدات الثلاث",
+                        "10 اختبارات شاملة بنموذج الإجابة الكامل",
+                    ],
+                    ensure_ascii=False,
+                ),
+                "/media/static/nb_16_cover.jpg",
+                "/media/static/nb_16_inner.jpg",
+            ),
         ]
 
         for row in seed_rows:
