@@ -355,7 +355,7 @@ def _make_watermark_png(text: str, opacity: float) -> bytes:
         white-space: normal;
     }}
     """
-    safe_html = _html_escape(clean_text)
+    safe_html = _format_mixed_rtl_html(clean_text)
     tp.insert_htmlbox(
         fitz.Rect(10, 10, w - 10, h - 10),
         f'<div class="wm">{safe_html}</div>',
@@ -402,7 +402,7 @@ def _make_footer_png(
     """
     tp.insert_htmlbox(
         fitz.Rect(0, 1, width_pt, height_pt),
-        f'<div style="font-size:{font_size_pt}pt;">{_html_escape(text)}</div>',
+        f'<div style="font-size:{font_size_pt}pt;">{_format_mixed_rtl_html(text)}</div>',
         css=css,
         archive=FONT_ARCHIVE,
     )
@@ -431,12 +431,34 @@ def _make_preview_badge_png() -> bytes:
     return pix.tobytes("png")
 
 
+_AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+_LTR_PHONE_RE = re.compile(r"(?:\+\s*)?[٠-٩]+(?:[\s\-][٠-٩]+)*")
+
+
 def _html_escape(s: str) -> str:
     return (
         s.replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
     )
+
+
+def _to_arabic_digits(text: str) -> str:
+    return text.translate(_AR_DIGITS)
+
+
+def _format_phone_html(phone: str) -> str:
+    """Convert digits to Eastern Arabic-Indic and isolate LTR order inside RTL contexts."""
+    cleaned = _to_arabic_digits(phone.strip())
+    if not cleaned:
+        return ""
+    return f"\u202d{_html_escape(cleaned)}\u202c"
+
+
+def _format_mixed_rtl_html(text: str) -> str:
+    """Convert digits to Arabic-Indic while keeping multi-part numbers/phones unscrambled."""
+    escaped = _html_escape(_to_arabic_digits(text.strip()))
+    return _LTR_PHONE_RE.sub(lambda m: f"\u202d{m.group(0)}\u202c", escaped)
 
 
 def _format_prep_label(teacher_name: str) -> str:
@@ -456,7 +478,7 @@ def _stamp_cover(
     s_esc = _html_escape(series_name)
     t_prep_esc = _html_escape(_format_prep_label(teacher_name))
     t_raw_esc = _html_escape(teacher_name.strip())
-    p_esc = _html_escape(phone)
+    p_esc = _format_phone_html(phone)
 
     base_css = f"""
     @font-face {{ font-family: 'ArDisplay'; src: url('{FONT_DISPLAY_NAME}'); }}
@@ -548,7 +570,7 @@ def _stamp_inner_page(
     s_esc = _html_escape(series_name)
     t_esc = _html_escape(teacher_name.strip())
     t_prep_esc = _html_escape(_format_prep_label(teacher_name))
-    p_esc = _html_escape(phone)
+    p_esc = _format_phone_html(phone)
 
     wm_bytes, wm_xref = wm_img
     footer_bytes, footer_xref = footer_img
