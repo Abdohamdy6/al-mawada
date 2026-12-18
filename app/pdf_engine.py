@@ -44,11 +44,12 @@ def _resolve_font_archive() -> tuple[fitz.Archive, str, str, str]:
 
 FONT_ARCHIVE, FONT_DISPLAY_NAME, FONT_BOLD_NAME, FONT_REG_NAME = _resolve_font_archive()
 
-# All 12 source PDFs (kept strictly read-only on disk)
+# All 13 source PDFs (kept strictly read-only on disk)
 PDF_SOURCES: dict[str, Path] = {
     "1": WORKSPACE_ROOT / "1.pdf",
     "2": WORKSPACE_ROOT / "2.pdf",
     "3": WORKSPACE_ROOT / "3.pdf",
+    "6": NEW_PDF_DIR / "6.pdf",
     "q1000_1": NEW_PDF_DIR / "thousand 1.pdf",
     "q1000_2": NEW_PDF_DIR / "thousand 2.pdf",
     "q1000_3": NEW_PDF_DIR / "thousand 3.pdf",
@@ -60,7 +61,7 @@ PDF_SOURCES: dict[str, Path] = {
     "rel_3": NEW_PDF_DIR / "3 rel.pdf",
 }
 
-# Product catalog ID (1..9) -> list of (file_key, clean Arabic label for download buttons & filenames)
+# Product catalog ID (1..10) -> list of (file_key, clean Arabic label for download buttons & filenames)
 PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     1: [("1", "مذكرة المراجعة الشاملة — الصف الأول الإعدادي")],
     2: [("2", "مذكرة المراجعة الشاملة — الصف الثاني الإعدادي")],
@@ -80,6 +81,7 @@ PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     7: [("rel_1", "مذكرة التربية الدينية — الصف الأول الإعدادي")],
     8: [("rel_2", "مذكرة التربية الدينية — الصف الثاني الإعدادي")],
     9: [("rel_3", "مذكرة التربية الدينية — الصف الثالث الإعدادي")],
+    10: [("6", "مذكرة المراجعة الشاملة — الصف السادس الابتدائي")],
 }
 
 ALL_PRODUCT_IDS: tuple[int, ...] = tuple(PRODUCT_FILES.keys())
@@ -167,6 +169,15 @@ SHOWCASE_FILE_PAGES: dict[int, list[tuple[str, int, str]]] = {
         ("rel_3", 39, "امتحان شامل"),
         ("rel_3", 50, "نموذج الإجابة"),
     ],
+    10: [
+        ("6", 0, "الغلاف الخارجي"),
+        ("6", 1, "فهرس المذكرة الشامل"),
+        ("6", 2, "نص الاستماع — الوحدة الأولى"),
+        ("6", 17, "النص الشعري وتطبيقاته"),
+        ("6", 92, "قسم القواعد النحوية الشامل"),
+        ("6", 102, "نموذج امتحان شامل"),
+        ("6", 112, "نموذج الإجابة الاحترافي"),
+    ],
 }
 
 BRAND_KEYWORDS = (
@@ -208,6 +219,10 @@ BRAND_KEYWORDS = (
     "حمدي مريم",
     "01090301110",
     "ألا انهض وسر",
+    "العميد",
+    "محمد سيد",
+    "01118989648",
+    "٠١١١٨٩٨٩٦٤٨",
 )
 
 _TASHKEEL_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
@@ -445,6 +460,11 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
         cover_rects = [fitz.Rect(165, 542 + y_off, 430, 608 + y_off)]
     elif file_key == "q110_3":
         cover_rects = [fitz.Rect(150, 496, 445, 566)]
+    elif file_key == "6":
+        cover_rects = [
+            fitz.Rect(110, 254, 485, 346),
+            fitz.Rect(175, 693, 420, 760),
+        ]
 
     _apply_redactions_safe(p0, cover_rects)
 
@@ -513,6 +533,27 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
                                 if _span_is_brand(s["text"]) or s["bbox"][0] < 405:
                                     sb = s["bbox"]
                                     rects.append(fitz.Rect(sb[0] - 1, sb[1], sb[2] + 1, sb[3]))
+        elif file_key == "6":
+            # Top header: redact only #1e3a5f spans (color != white), preserving the left navy section badge
+            for b in page.get_text("dict")["blocks"]:
+                if b["type"] != 0:
+                    continue
+                for l in b["lines"]:
+                    if abs(l["dir"][1]) > 0.1:
+                        continue
+                    for s in l["spans"]:
+                        if s["bbox"][1] < 55 and s["color"] != 0xFFFFFF:
+                            sb = s["bbox"]
+                            rects.append(fitz.Rect(sb[0] - 1, sb[1], sb[2] + 1, sb[3]))
+            # Bottom footer: redact right teacher/phone and left brand, keeping center red page pill untouched
+            rects.append(fitz.Rect(320, 795, 565, 816))
+            rects.append(fitz.Rect(30, 795, 240, 816))
+            if pi == 1:
+                # Page 2 yellow features box heading ("مميزات مذكرة العميد المطورة") without touching "(٢٠٢٦ / ٢٠٢٧)" or line 2
+                rects.append(fitz.Rect(396.5, 719.5, 552.5, 734.5))
+            elif pi == len(doc) - 1:
+                # Page 128 dark-navy completion banner inside orange frame
+                rects.append(fitz.Rect(42, 470, 553, 528))
 
         # Span-level keyword fallback guard strictly within header/footer zones
         if file_key in ("1", "2", "3"):
@@ -891,6 +932,20 @@ def _stamp_file_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
+    elif file_key == "6":
+        page.insert_htmlbox(
+            fitz.Rect(110, 264, 485, 342),
+            f'<div style="font-family:\'ArDisplay\';font-size:36pt;color:#1E3A5F;line-height:1.25;">{s_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(175, 694, 420, 758),
+            f'<div style="font-family:\'ArBold\';font-size:16.5pt;color:#FEF08A;line-height:1.3;">{t_prep_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:14pt;color:#FFFFFF;margin-top:4px;line-height:1.3;">للتواصل والحجز: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
 
 
 def _stamp_file_inner(
@@ -904,8 +959,9 @@ def _stamp_file_inner(
     wm_img: tuple[bytes, int | None],
     footer_img: tuple[bytes, int | None],
     badge_img: tuple[bytes, int | None] | None = None,
-) -> tuple[int | None, int | None, int | None]:
-    """Stamp watermark, footer, and optional preview badge reusing shared PDF image XRefs."""
+    header_img: tuple[bytes, int | None] | None = None,
+) -> tuple[int | None, int | None, int | None, int | None]:
+    """Stamp watermark, footer, optional header, and preview badge reusing shared PDF image XRefs."""
     s_esc = _html_escape(series_name)
     t_esc = _html_escape(teacher_name.strip())
     t_prep_esc = _html_escape(_format_prep_label(teacher_name))
@@ -1021,6 +1077,45 @@ def _stamp_file_inner(
             page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
         else:
             footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+    elif file_key == "6":
+        if page_num == 2:
+            css_ybox = f"""
+            @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+            body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+            """
+            page.insert_htmlbox(
+                fitz.Rect(397, 720, 552, 736),
+                '<div style="font-size:9.8pt;color:#1E293B;text-align:right;line-height:1.25;">مميزات المذكرة المطورة</div>',
+                css=css_ybox,
+                archive=FONT_ARCHIVE,
+            )
+        elif page_num == total_pages:
+            css_end = f"""
+            @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+            body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+            """
+            page.insert_htmlbox(
+                fitz.Rect(42, 471, 553, 528),
+                f'<div style="text-align:center;line-height:1.45;">'
+                f'<div style="font-size:10.5pt;color:#FEF08A;">✦ تم بحمد الله وتوفيقه إعداد «{s_esc} في اللغة العربية» للصف السادس الابتدائي (الترم الأول ٢٠٢٦ / ٢٠٢٧) ✦</div>'
+                f'<div style="font-size:10pt;color:#FFFFFF;margin-top:3px;">مع أطيب التمنيات بالتفوق والنجاح الباهر — {t_esc} &nbsp;•&nbsp; ت: {p_esc}</div>'
+                f'</div>',
+                css=css_end,
+                archive=FONT_ARCHIVE,
+            )
+        if header_img is not None:
+            hdr_bytes, hdr_xref = header_img
+            h_rect = fitz.Rect(300, 31, 560, 49)
+            if hdr_xref:
+                page.insert_image(h_rect, xref=hdr_xref, overlay=True, keep_proportion=True)
+            else:
+                hdr_xref = page.insert_image(h_rect, stream=hdr_bytes, overlay=True, keep_proportion=True)
+            header_img = (hdr_bytes, hdr_xref)
+        f_rect = fitz.Rect(34, 796, 562, 816)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
     else:
         if file_key == "3" and page_num == 119:
             css = f"""
@@ -1062,10 +1157,55 @@ def _stamp_file_inner(
         else:
             badge_xref = page.insert_image(b_rect, stream=badge_img[0], overlay=True, keep_proportion=True)
 
-    return wm_xref, footer_xref, badge_xref
+    header_xref = header_img[1] if header_img else None
+    return wm_xref, footer_xref, badge_xref, header_xref
+
+
+def _make_dual_footer_6_png(series_name: str, teacher_name: str, phone: str) -> bytes:
+    """Render transparent dual-side footer for Grade 6 preserving the center red page pill."""
+    width_pt, height_pt = 528, 20
+    temp_doc = fitz.open()
+    tp = temp_doc.new_page(width=width_pt, height=height_pt)
+    css = f"""
+    @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+    body {{
+        margin: 0; padding: 0; direction: rtl;
+        font-family: 'ArBold', sans-serif; color: #1E3A5F;
+    }}
+    table {{ width: 100%; border-collapse: collapse; direction: rtl; }}
+    td {{ padding: 0; font-size: 8.6pt; line-height: 1.3; vertical-align: middle; }}
+    """
+    right_html = f"{_format_mixed_rtl_html(_format_prep_label(teacher_name))} &nbsp;—&nbsp; {_format_phone_html(phone)}"
+    left_html = f"{_format_mixed_rtl_html(series_name.strip())} &nbsp;•&nbsp; منهج ٢٠٢٦ / ٢٠٢٧"
+    html = (
+        f'<table><tr>'
+        f'<td style="width:42%;text-align:right;">{right_html}</td>'
+        f'<td style="width:16%;"></td>'
+        f'<td style="width:42%;text-align:left;">{left_html}</td>'
+        f'</tr></table>'
+    )
+    tp.insert_htmlbox(fitz.Rect(0, 1, width_pt, height_pt), html, css=css, archive=FONT_ARCHIVE)
+    pix = tp.get_pixmap(dpi=220, alpha=True)
+    temp_doc.close()
+    return pix.tobytes("png")
+
+
+def _build_header_png_for_file(file_key: str, series_name: str) -> bytes | None:
+    if file_key == "6":
+        return _make_footer_png(
+            f"{series_name.strip()} — الصف السادس الابتدائي",
+            "#1E3A5F",
+            260,
+            19,
+            align="right",
+            font_size_pt=9.6,
+        )
+    return None
 
 
 def _build_footer_png_for_file(file_key: str, series_name: str, teacher_name: str, phone: str) -> bytes:
+    if file_key == "6":
+        return _make_dual_footer_6_png(series_name, teacher_name, phone)
     if file_key == "2":
         footer_text = f"{series_name.strip()} | {teacher_name.strip()} | {phone.strip()}"
         return _make_footer_png(footer_text, "#15365C", 328, 21, align="left", font_size_pt=8.8)
@@ -1103,17 +1243,19 @@ def customize_file_pages(
 
     wm_png = _make_watermark_png(watermark_text, watermark_opacity)
     footer_png = _build_footer_png_for_file(file_key, series_name, teacher_name, phone)
+    header_png = _build_header_png_for_file(file_key, series_name)
     badge_png = _make_preview_badge_png() if is_preview else None
 
     wm_xref: int | None = None
     footer_xref: int | None = None
     badge_xref: int | None = None
+    header_xref: int | None = None
 
     for idx, orig_num in enumerate(orig_page_nums):
         if orig_num == 1:
             _stamp_file_cover(doc[idx], file_key, series_name, teacher_name, phone)
         else:
-            wm_xref, footer_xref, badge_xref = _stamp_file_inner(
+            wm_xref, footer_xref, badge_xref, header_xref = _stamp_file_inner(
                 doc[idx],
                 file_key=file_key,
                 page_num=orig_num,
@@ -1124,6 +1266,7 @@ def customize_file_pages(
                 wm_img=(wm_png, wm_xref),
                 footer_img=(footer_png, footer_xref),
                 badge_img=(badge_png, badge_xref) if badge_png is not None else None,
+                header_img=(header_png, header_xref) if header_png is not None else None,
             )
 
     return doc, total_pages
@@ -1219,6 +1362,7 @@ def generate_product_preview(
     wm_png = _make_watermark_png(watermark_text, watermark_opacity)
     badge_png = _make_preview_badge_png()
     footer_cache: dict[str, bytes] = {}
+    header_cache: dict[str, bytes | None] = {}
     wm_xref: int | None = None
     badge_xref: int | None = None
 
@@ -1242,8 +1386,11 @@ def generate_product_preview(
         else:
             if fk not in footer_cache:
                 footer_cache[fk] = _build_footer_png_for_file(fk, series_name, teacher_name, phone)
-            # Reuse wm_xref and badge_xref across pages; stamp fresh footer if file_key varies
-            wm_xref, _, badge_xref = _stamp_file_inner(
+            if fk not in header_cache:
+                header_cache[fk] = _build_header_png_for_file(fk, series_name)
+            hdr_bytes = header_cache[fk]
+            # Reuse wm_xref and badge_xref across pages; stamp fresh footer/header if file_key varies
+            wm_xref, _, badge_xref, _ = _stamp_file_inner(
                 page,
                 file_key=fk,
                 page_num=orig_num,
@@ -1254,6 +1401,7 @@ def generate_product_preview(
                 wm_img=(wm_png, wm_xref),
                 footer_img=(footer_cache[fk], None),
                 badge_img=(badge_png, badge_xref),
+                header_img=(hdr_bytes, None) if hdr_bytes is not None else None,
             )
 
         img_name = f"page_{idx + 1}.jpg"

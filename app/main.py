@@ -35,6 +35,32 @@ RECEIPTS_DIR.mkdir(parents=True, exist_ok=True)
 _BG_TASKS: set[asyncio.Task] = set()
 
 
+_FILE_KEY_SLUGS: dict[str, str] = {
+    "1": "الصف_الأول_الإعدادي",
+    "2": "الصف_الثاني_الإعدادي",
+    "3": "الصف_الثالث_الإعدادي",
+    "6": "الصف_السادس_الابتدائي",
+    "q1000_1": "1000_سؤال_الصف_الأول_الإعدادي",
+    "q1000_2": "1000_سؤال_الصف_الثاني_الإعدادي",
+    "q1000_3": "1000_سؤال_الصف_الثالث_الإعدادي",
+    "q110_1": "110_سؤال_الصف_الأول_الإعدادي",
+    "q110_2": "110_سؤال_الصف_الثاني_الإعدادي",
+    "q110_3": "110_سؤال_الصف_الثالث_الإعدادي",
+    "rel_1": "التربية_الدينية_الصف_الأول_الإعدادي",
+    "rel_2": "التربية_الدينية_الصف_الثاني_الإعدادي",
+    "rel_3": "التربية_الدينية_الصف_الثالث_الإعدادي",
+}
+
+
+def _build_download_filename(order: dict, file_key: str) -> str:
+    raw_series = str(order.get("series_name") or "").strip()
+    cleaned_series = re.sub(r'[\\/:*?"<>|]+', "", raw_series)
+    cleaned_series = re.sub(r"\s+", "_", cleaned_series).strip("_.")
+    safe_series = cleaned_series or "مذكرة"
+    grade_slug = _FILE_KEY_SLUGS.get(file_key, f"الصف_{file_key}")
+    return f"{safe_series}_{grade_slug}.pdf"
+
+
 def _normalize_egypt_wa_phone(phone: str) -> Optional[str]:
     digits = re.sub(r"\D+", "", phone or "")
     if not digits:
@@ -227,7 +253,7 @@ app.mount(
 
 
 class PreviewRequest(BaseModel):
-    notebook_id: int = Field(..., ge=1, le=9)
+    notebook_id: int = Field(..., ge=1)
     teacher_name: str = Field(default=settings.DEFAULT_TEACHER_NAME, min_length=2, max_length=80)
     series_name: str = Field(default=settings.DEFAULT_SERIES_NAME, min_length=2, max_length=80)
     phone: str = Field(default=settings.DEFAULT_PHONE, min_length=6, max_length=30)
@@ -236,7 +262,7 @@ class PreviewRequest(BaseModel):
 
 
 class OrderCreateRequest(BaseModel):
-    notebook_id: Optional[int] = Field(default=None, ge=1, le=9)
+    notebook_id: Optional[int] = Field(default=None, ge=1)
     notebook_ids: Optional[list[int]] = Field(default=None)
     teacher_name: str = Field(default=settings.DEFAULT_TEACHER_NAME, min_length=2, max_length=80)
     series_name: str = Field(default=settings.DEFAULT_SERIES_NAME, min_length=2, max_length=80)
@@ -569,7 +595,7 @@ async def download_bundle_notebook(token: str, file_key: str):
         raise HTTPException(status_code=404, detail="ملف المذكرة غير موجود على الخادم")
 
     database.increment_download_count(order["order_code"])
-    filename = f"سلسلة_المودة_{file_key}_{order['order_code']}.pdf"
+    filename = _build_download_filename(order, file_key)
     return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=filename)
 
 
@@ -581,7 +607,9 @@ async def download_customized_pdf(token: str):
         raise HTTPException(status_code=404, detail="ملف المذكرة غير موجود على الخادم")
 
     database.increment_download_count(order["order_code"])
-    filename = f"سلسلة_المودة_الصف_{order['notebook_id']}_{order['order_code']}.pdf"
+    nb_id = int(order["notebook_id"])
+    primary_key = pdf_engine.PRODUCT_FILES.get(nb_id, [(str(nb_id), "")])[0][0]
+    filename = _build_download_filename(order, primary_key)
     return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=filename)
 
 

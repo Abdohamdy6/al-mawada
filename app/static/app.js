@@ -197,7 +197,8 @@
     document.body.classList.toggle('has-sticky-bar', show);
     if (show) {
       const total = calculateTotal();
-      els.mobileBarSummary.textContent = count === 3 ? 'الباقة الكاملة (3 مذكرات)' : `مختار: ${count} مذكرة`;
+      const onlyPrepBundle = count === 3 && [1, 2, 3].every((id) => state.selectedIds.has(id));
+      els.mobileBarSummary.textContent = onlyPrepBundle ? 'باقة الإعدادي (3 مذكرات)' : `مختار: ${count} مذكرة`;
       els.mobileBarPrice.textContent = `${total} ج.م`;
     }
   }
@@ -348,8 +349,8 @@
 
     if (els.topAddBundleBtn) {
       els.topAddBundleBtn.textContent = hasArabicBundle
-        ? 'تمت إضافة الثلاث مذكرات (280 ج.م)'
-        : '+ إضافة الثلاث مذكرات معاً';
+        ? 'تمت إضافة باقة الإعدادي (280 ج.م)'
+        : '+ إضافة باقة الإعدادي (3 مذكرات)';
       els.topAddBundleBtn.classList.toggle('is-active-choice', hasArabicBundle);
     }
 
