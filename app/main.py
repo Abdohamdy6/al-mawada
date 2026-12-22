@@ -55,6 +55,8 @@ _FILE_KEY_SLUGS: dict[str, str] = {
     "exam_1": "الامتحانات_الشاملة_الصف_الأول_الإعدادي",
     "exam_2": "الامتحانات_الشاملة_الصف_الثاني_الإعدادي",
     "exam_3": "الامتحانات_الشاملة_الصف_الثالث_الإعدادي",
+    "exam_fin_1": "امتحانات_كتاب_الوزارة_الصف_الأول_الإعدادي",
+    "exam_fin_2": "امتحانات_كتاب_الوزارة_الصف_الثاني_الإعدادي",
 }
 
 
@@ -345,6 +347,7 @@ async def get_notebooks():
     nbs = database.list_notebooks()
     for nb in nbs:
         nb["demo_pages"] = pdf_engine.get_static_demo_pages(nb["id"])
+        nb["files_count"] = len(pdf_engine.PRODUCT_FILES.get(nb["id"], [(str(nb["id"]), "")]))
     return {
         "notebooks": nbs,
         "bundle_3_price": settings.BUNDLE_3_PRICE,

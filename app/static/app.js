@@ -262,6 +262,9 @@
   }
 
   function formatShortProduct(nb) {
+    if (nb.category === 'exams' && (nb.files_count || 1) > 1) {
+      return `امتحانات الوزارة + 110: ${nb.grade}`;
+    }
     const prefix = CATEGORY_SHORT[nb.category] || nb.title;
     return `${prefix}: ${nb.grade}`;
   }
@@ -395,11 +398,16 @@
     els.catalogGrid.innerHTML = visible.map((nb) => {
       const isChecked = state.selectedIds.has(nb.id);
       const specs = (nb.highlights || []).map((h) => `<li>${h}</li>`).join('');
-      const pagesLabel = nb.category === 'questions' ? `ملفان (${nb.pages_count} صفحة)` : `${nb.pages_count} صفحة`;
+      const isBundle = (nb.files_count || 1) > 1 || nb.category === 'questions';
+      const pagesLabel = isBundle ? `ملفان (${nb.pages_count} صفحة)` : `${nb.pages_count} صفحة`;
+      const tagHtml = nb.category === 'exams'
+        ? `<div class="notebook-tag ${isBundle ? 'is-offer' : ''}">${nb.title}</div>`
+        : '';
       return `
         <article class="notebook-item ${isChecked ? 'is-selected' : ''}">
           <img class="notebook-thumb" src="${apiUrl(nb.cover_url)}" alt="غلاف ${nb.title} ${nb.grade}">
           <div class="notebook-body">
+            ${tagHtml}
             <h3>${nb.grade}</h3>
             <p class="notebook-desc">${nb.description}</p>
             <ul class="notebook-specs">${specs}</ul>

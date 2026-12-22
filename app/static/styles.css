@@ -579,6 +579,24 @@
   padding: var(--space-5);
 }
 
+.notebook-tag {
+  align-self: flex-start;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--space-2);
+  line-height: 1.4;
+}
+
+.notebook-tag.is-offer {
+  background-color: var(--color-offer-bg);
+  border-color: var(--color-accent);
+  color: var(--color-brand);
+}
+
 .notebook-body h3 {
   font-size: var(--text-title);
   color: var(--color-ink);
