@@ -27,6 +27,7 @@
     questions: '1000+110',
     religion: 'دينية',
     exams: 'امتحانات شاملة',
+    rhetoric: 'البلاغة',
   };
 
   const els = {
@@ -296,7 +297,7 @@
       els.specialOfferStrip.classList.toggle('hidden-block', state.activeCategory !== 'arabic');
     }
 
-    const counts = { arabic: 0, questions: 0, religion: 0, exams: 0 };
+    const counts = { arabic: 0, questions: 0, religion: 0, exams: 0, rhetoric: 0 };
     getSelectedNotebooks().forEach((nb) => {
       if (counts[nb.category] !== undefined) counts[nb.category] += 1;
     });

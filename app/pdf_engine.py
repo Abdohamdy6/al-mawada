@@ -44,7 +44,7 @@ def _resolve_font_archive() -> tuple[fitz.Archive, str, str, str]:
 
 FONT_ARCHIVE, FONT_DISPLAY_NAME, FONT_BOLD_NAME, FONT_REG_NAME = _resolve_font_archive()
 
-# All 21 source PDFs (kept strictly read-only on disk)
+# All 23 source PDFs (kept strictly read-only on disk)
 PDF_SOURCES: dict[str, Path] = {
     "1": WORKSPACE_ROOT / "1.pdf",
     "2": WORKSPACE_ROOT / "2.pdf",
@@ -67,9 +67,11 @@ PDF_SOURCES: dict[str, Path] = {
     "exam_3": NEW_PDF_DIR / "exam3.pdf",
     "exam_fin_1": NEW_PDF_DIR / "1 exam fin.pdf",
     "exam_fin_2": NEW_PDF_DIR / "2 exam fin.pdf",
+    "balaga_1": NEW_PDF_DIR / "balaga 1.pdf",
+    "balaga_2": NEW_PDF_DIR / "balaga 2.pdf",
 }
 
-# Product catalog ID (1..18) -> list of (file_key, clean Arabic label for download buttons & filenames)
+# Product catalog ID (1..20) -> list of (file_key, clean Arabic label for download buttons & filenames)
 PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     1: [("1", "مذكرة المراجعة الشاملة — الصف الأول الإعدادي")],
     2: [("2", "مذكرة المراجعة الشاملة — الصف الثاني الإعدادي")],
@@ -104,6 +106,8 @@ PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
         ("exam_fin_2", "امتحانات كتاب الوزارة النهائية — الصف الثاني الإعدادي"),
         ("q110_2", "مذكرة 110 سؤال نحو وإملاء — الصف الثاني الإعدادي"),
     ],
+    19: [("balaga_1", "مذكرة الظواهر البلاغية — الصف الأول الإعدادي")],
+    20: [("balaga_2", "مذكرة الظواهر البلاغية — الصف الثاني الإعدادي")],
 }
 
 ALL_PRODUCT_IDS: tuple[int, ...] = tuple(PRODUCT_FILES.keys())
@@ -271,6 +275,24 @@ SHOWCASE_FILE_PAGES: dict[int, list[tuple[str, int, str]]] = {
         ("exam_fin_2", 41, "نموذج الإجابة النموذجي"),
         ("q110_2", 0, "غلاف مذكرة 110 سؤال"),
         ("q110_2", 2, "تدريبات الـ 110 سؤال نحو وإملاء"),
+    ],
+    19: [
+        ("balaga_1", 0, "الغلاف الخارجي"),
+        ("balaga_1", 1, "التعبير الحقيقي والمجازي"),
+        ("balaga_1", 2, "التشبيه والتصوير الجميل"),
+        ("balaga_1", 9, "بنك 100 سؤال اختيار من متعدد"),
+        ("balaga_1", 17, "بنك 50 سؤال صح وخطأ"),
+        ("balaga_1", 19, "تدريبات النص الشعري (وجه الوطن)"),
+        ("balaga_1", 25, "نموذج الإجابة النموذجي الشامل"),
+    ],
+    20: [
+        ("balaga_2", 0, "الغلاف الخارجي"),
+        ("balaga_2", 1, "التعبير الحقيقي والمجازي"),
+        ("balaga_2", 4, "الموسيقى والتصريع وحسن التقسيم"),
+        ("balaga_2", 8, "بنك 100 سؤال اختيار من متعدد"),
+        ("balaga_2", 14, "بنك 50 سؤال صح وخطأ"),
+        ("balaga_2", 16, "تدريبات النص الشعري (مصر التي في خاطري)"),
+        ("balaga_2", 22, "نموذج الإجابة النموذجي الشامل"),
     ],
 }
 
@@ -627,6 +649,16 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
             fitz.Rect(140, 200, 455, 260),
             fitz.Rect(175, 552, 420, 614),
         ]
+    elif file_key == "balaga_1":
+        cover_rects = [
+            fitz.Rect(78, 160, 518, 213),
+            fitz.Rect(168, 573, 428, 646),
+        ]
+    elif file_key == "balaga_2":
+        cover_rects = [
+            fitz.Rect(82, 150, 514, 241),
+            fitz.Rect(168, 570, 428, 643),
+        ]
 
     _apply_redactions_safe(p0, cover_rects)
 
@@ -797,6 +829,9 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
                 rects.append(fitz.Rect(374, 28, 558, 50))
             rects.append(fitz.Rect(324, 800, 568, 822))
             rects.append(fitz.Rect(26, 800, 100, 822))
+        elif file_key in ("balaga_1", "balaga_2"):
+            rects.append(fitz.Rect(50, 4, 545, 26))
+            rects.append(fitz.Rect(160, 810, 568, 834))
 
         # Span-level keyword fallback guard strictly within header/footer zones
         if file_key in ("1", "2", "3"):
@@ -1285,6 +1320,34 @@ def _stamp_file_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
+    elif file_key == "balaga_1":
+        page.insert_htmlbox(
+            fitz.Rect(76, 164, 519, 212),
+            f'<div style="font-family:\'ArDisplay\';font-size:24pt;color:#1A3A6B;line-height:1.3;">{s_esc} في اللغة العربية</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(168, 577, 428, 644),
+            f'<div style="font-family:\'ArBold\';font-size:19pt;color:#1A3A6B;line-height:1.25;">{t_raw_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:14pt;color:#B91C1C;margin-top:4px;line-height:1.2;">للتواصل: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "balaga_2":
+        page.insert_htmlbox(
+            fitz.Rect(82, 174, 514, 224),
+            f'<div style="font-family:\'ArDisplay\';font-size:26pt;color:#1A3A6B;line-height:1.3;">{s_esc} في اللغة العربية</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(168, 574, 428, 641),
+            f'<div style="font-family:\'ArBold\';font-size:19pt;color:#1A3A6B;line-height:1.25;">{t_raw_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:14pt;color:#B91C1C;margin-top:4px;line-height:1.2;">للتواصل: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
 
 
 def _stamp_file_inner(
@@ -1643,6 +1706,20 @@ def _stamp_file_inner(
             page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
         else:
             footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
+    elif file_key in ("balaga_1", "balaga_2"):
+        if header_img is not None:
+            hdr_bytes, hdr_xref = header_img
+            h_rect = fitz.Rect(50, 6, 545, 26)
+            if hdr_xref:
+                page.insert_image(h_rect, xref=hdr_xref, overlay=True, keep_proportion=True)
+            else:
+                hdr_xref = page.insert_image(h_rect, stream=hdr_bytes, overlay=True, keep_proportion=True)
+            header_img = (hdr_bytes, hdr_xref)
+        f_rect = fitz.Rect(182, 812, 562, 832)
+        if footer_xref:
+            page.insert_image(f_rect, xref=footer_xref, overlay=True, keep_proportion=True)
+        else:
+            footer_xref = page.insert_image(f_rect, stream=footer_bytes, overlay=True, keep_proportion=True)
     else:
         if file_key == "3" and page_num == 119:
             css = f"""
@@ -1789,6 +1866,16 @@ def _build_header_png_for_file(
             align="right",
             font_size_pt=8.2,
         )
+    if file_key in ("balaga_1", "balaga_2"):
+        grade_txt = "الصف الأول الإعدادي" if file_key == "balaga_1" else "الصف الثاني الإعدادي"
+        return _make_footer_png(
+            f"{series_name.strip()} في اللغة العربية | الظواهر البلاغية — {grade_txt} (2026 / 2027)",
+            "#1A3A6B",
+            495,
+            20,
+            align="center",
+            font_size_pt=9.0,
+        )
     return None
 
 
@@ -1809,6 +1896,9 @@ def _build_footer_png_for_file(file_key: str, series_name: str, teacher_name: st
         return _make_footer_png(footer_text, "#1B3B6F", 196, 19, align="left", font_size_pt=8.0)
     if file_key == "exam_fin_2":
         return _make_dual_footer_exam_fin_2_png(series_name, teacher_name, phone)
+    if file_key in ("balaga_1", "balaga_2"):
+        footer_text = f"{series_name.strip()} • {teacher_name.strip()} • {phone.strip()}"
+        return _make_footer_png(footer_text, "#047857", 380, 20, align="left", font_size_pt=8.8)
     if file_key == "2":
         footer_text = f"{series_name.strip()} | {teacher_name.strip()} | {phone.strip()}"
         return _make_footer_png(footer_text, "#15365C", 328, 21, align="left", font_size_pt=8.8)
