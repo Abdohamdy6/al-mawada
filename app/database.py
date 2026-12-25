@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -84,6 +85,13 @@ def init_db() -> None:
                 sha256 TEXT PRIMARY KEY,
                 dhash TEXT NOT NULL,
                 order_code TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS telegram_admins (
+                chat_id TEXT PRIMARY KEY,
+                label TEXT NOT NULL DEFAULT '',
+                added_by TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
             """
@@ -956,3 +964,51 @@ def get_admin_stats() -> dict[str, Any]:
             "pending_payment": int(row["pending_payment"] or 0),
             "approved_revenue": int(row["approved_revenue"] or 0),
         }
+
+
+def list_telegram_admins() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT chat_id, label, added_by, created_at FROM telegram_admins ORDER BY created_at ASC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_telegram_admin(chat_id: str, label: str = "", added_by: str = "") -> bool:
+    cid = str(chat_id).strip()
+    if not re.fullmatch(r"-?\d+", cid):
+        return False
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO telegram_admins (chat_id, label, added_by, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(chat_id) DO UPDATE SET
+                label = CASE WHEN excluded.label != '' THEN excluded.label ELSE telegram_admins.label END,
+                added_by = excluded.added_by
+            """,
+            (cid, label.strip(), str(added_by).strip(), _now_iso()),
+        )
+    return True
+
+
+def remove_telegram_admin(chat_id: str) -> bool:
+    cid = str(chat_id).strip()
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM telegram_admins WHERE chat_id = ?", (cid,))
+        return cur.rowcount > 0
+
+
+def get_all_admin_chat_ids() -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for cid in settings.get_env_admin_chat_ids():
+        if cid not in seen:
+            seen.add(cid)
+            out.append(cid)
+    for row in list_telegram_admins():
+        cid = str(row["chat_id"]).strip()
+        if cid and cid not in seen:
+            seen.add(cid)
+            out.append(cid)
+    return out

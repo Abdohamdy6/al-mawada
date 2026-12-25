@@ -132,7 +132,7 @@ def _build_whatsapp_url(order: dict, download_links: list[dict]) -> Optional[str
     return f"https://wa.me/{wa_phone}?text={quote('\n'.join(lines))}"
 
 
-async def _generate_order_pdfs_bg(order_code: str) -> None:
+async def _generate_order_pdfs_bg(order_code: str, notify_chat_id: Optional[str] = None) -> None:
     """Generate customized PDFs in the background so approval never hits HTTP timeouts."""
     order = database.get_order_by_code(order_code)
     if not order:
@@ -170,7 +170,12 @@ async def _generate_order_pdfs_bg(order_code: str) -> None:
                     status="approved",
                     admin_note="تمت الموافقة وإرسال الرابط تلقائياً على واتساب",
                 )
-            await telegram_bot.send_ready_whatsapp_prompt(updated, links, wa_url)
+            await telegram_bot.send_ready_whatsapp_prompt(
+                updated,
+                links,
+                wa_url,
+                target_chat_id=notify_chat_id,
+            )
     except Exception as exc:
         logger.exception("Failed background PDF generation for %s", order_code)
         database.set_order_status(
@@ -180,10 +185,40 @@ async def _generate_order_pdfs_bg(order_code: str) -> None:
         )
 
 
-def _schedule_bg_generation(order_code: str) -> None:
-    task = asyncio.create_task(_generate_order_pdfs_bg(order_code))
+def _schedule_bg_generation(order_code: str, notify_chat_id: Optional[str] = None) -> None:
+    task = asyncio.create_task(_generate_order_pdfs_bg(order_code, notify_chat_id=notify_chat_id))
     _BG_TASKS.add(task)
     task.add_done_callback(_BG_TASKS.discard)
+
+
+async def _handle_admin_bot_create_order(
+    chat_id: str,
+    notebook_ids: list[int],
+    teacher_name: str,
+    series_name: str,
+    phone: str,
+) -> str:
+    """Create an approved-for-generation order directly from an authorized Telegram admin."""
+    amount = database.calculate_order_amount(notebook_ids)
+    order_code = f"MWD-{uuid.uuid4().hex[:6].upper()}"
+    wm_text = f"{series_name.strip()} — {teacher_name.strip()} — {phone.strip()}"
+    database.create_order(
+        order_code=order_code,
+        notebook_ids=notebook_ids,
+        teacher_name=teacher_name.strip(),
+        series_name=series_name.strip(),
+        phone=phone.strip(),
+        watermark_text=wm_text,
+        watermark_opacity=0.14,
+        amount=amount,
+    )
+    database.set_order_status(
+        order_code,
+        status="generating",
+        admin_note=f"طلب مباشر من بوت التليجرام (أدمن {chat_id})",
+    )
+    _schedule_bg_generation(order_code, notify_chat_id=chat_id)
+    return order_code
 
 
 async def _handle_admin_decision(action: str, order_code: str) -> str:
@@ -222,7 +257,7 @@ async def lifespan(app: FastAPI):
         webhook_active = await telegram_bot.configure_telegram_delivery()
         if not webhook_active:
             poll_task = asyncio.create_task(
-                telegram_bot.telegram_polling_loop(_handle_admin_decision)
+                telegram_bot.telegram_polling_loop(_handle_admin_decision, _handle_admin_bot_create_order)
             )
     try:
         yield
@@ -310,7 +345,7 @@ async def telegram_webhook(request: Request):
         return {"ok": False}
     try:
         upd = await request.json()
-        await telegram_bot.process_telegram_update(upd, _handle_admin_decision)
+        await telegram_bot.process_telegram_update(upd, _handle_admin_decision, _handle_admin_bot_create_order)
     except Exception as exc:
         logger.warning("Webhook error: %s", exc)
     return {"ok": True}

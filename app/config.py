@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -33,9 +34,21 @@ class Settings:
     # Public site URL (used for Telegram Webhook & WhatsApp download links in production)
     PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
-    # Telegram Bot for instant hybrid approval
+    # Telegram Bot for instant hybrid approval (supports comma-separated IDs)
     TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     TELEGRAM_ADMIN_CHAT_ID: str = os.getenv("TELEGRAM_ADMIN_CHAT_ID", "").strip()
+    TELEGRAM_ADMIN_CHAT_IDS: str = os.getenv("TELEGRAM_ADMIN_CHAT_IDS", "").strip()
+
+    def get_env_admin_chat_ids(self) -> list[str]:
+        raw = f"{self.TELEGRAM_ADMIN_CHAT_ID},{self.TELEGRAM_ADMIN_CHAT_IDS}"
+        seen: set[str] = set()
+        out: list[str] = []
+        for part in re.split(r"[,;\s]+", raw):
+            cid = part.strip()
+            if cid and cid not in seen:
+                seen.add(cid)
+                out.append(cid)
+        return out
 
     # Optional WhatsApp Cloud API (Meta) for automatic download link delivery
     WHATSAPP_ACCESS_TOKEN: str = os.getenv("WHATSAPP_ACCESS_TOKEN", "").strip()
