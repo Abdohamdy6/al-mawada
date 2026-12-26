@@ -266,6 +266,9 @@
     if (nb.category === 'exams' && (nb.files_count || 1) > 1) {
       return `امتحانات الوزارة + 110: ${nb.grade}`;
     }
+    if (nb.category === 'arabic' && Number(nb.price) <= 50) {
+      return `المختصرة: ${nb.grade}`;
+    }
     const prefix = CATEGORY_SHORT[nb.category] || nb.title;
     return `${prefix}: ${nb.grade}`;
   }
@@ -400,9 +403,11 @@
       const isChecked = state.selectedIds.has(nb.id);
       const specs = (nb.highlights || []).map((h) => `<li>${h}</li>`).join('');
       const isBundle = (nb.files_count || 1) > 1 || nb.category === 'questions';
+      const isShortArabic = nb.category === 'arabic' && Number(nb.price) <= 50;
+      const isOffer = (nb.category === 'exams' && isBundle) || isShortArabic;
       const pagesLabel = isBundle ? `ملفان (${nb.pages_count} صفحة)` : `${nb.pages_count} صفحة`;
-      const tagHtml = nb.category === 'exams'
-        ? `<div class="notebook-tag ${isBundle ? 'is-offer' : ''}">${nb.title}</div>`
+      const tagHtml = (nb.category === 'exams' || nb.category === 'arabic')
+        ? `<div class="notebook-tag ${isOffer ? 'is-offer' : ''}">${nb.title}</div>`
         : '';
       return `
         <article class="notebook-item ${isChecked ? 'is-selected' : ''}">

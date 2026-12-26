@@ -52,8 +52,11 @@ def _normalize_digits(text: str) -> str:
 def _format_nb_short(nb: dict[str, Any]) -> str:
     cat = nb.get("category") or "arabic"
     grade = nb.get("grade") or ""
-    if cat == "exams" and int(nb.get("id", 0)) in (17, 18):
+    nid = int(nb.get("id", 0))
+    if cat == "exams" and nid in (17, 18):
         return f"امتحانات الوزارة+110 ({grade})"
+    if cat == "arabic" and nid in (23, 24, 25):
+        return f"المختصرة الشاملة — {grade}"
     return f"{CATEGORY_SHORT.get(cat, cat)} — {grade}"
 
 
@@ -61,8 +64,11 @@ def _format_nb_button_label(nb: dict[str, Any], selected: bool) -> str:
     mark = "✅" if selected else "☐"
     grade = nb.get("grade") or ""
     cat = nb.get("category") or "arabic"
-    if cat == "exams" and int(nb.get("id", 0)) in (17, 18):
+    nid = int(nb.get("id", 0))
+    if cat == "exams" and nid in (17, 18):
         return f"{mark} {grade} (كتاب الوزارة + 110)"
+    if cat == "arabic" and nid in (23, 24, 25):
+        return f"{mark} {grade} (المختصرة الشاملة — 50 ج)"
     return f"{mark} {grade}"
 
 
