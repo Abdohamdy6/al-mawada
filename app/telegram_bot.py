@@ -23,6 +23,7 @@ CATEGORY_TABS: tuple[tuple[str, str], ...] = (
     ("religion", "التربية الدينية"),
     ("exams", "الامتحانات الشاملة"),
     ("rhetoric", "الظواهر البلاغية"),
+    ("revision", "مراجعة ليلة الامتحان"),
 )
 
 CATEGORY_SHORT: dict[str, str] = {
@@ -31,6 +32,7 @@ CATEGORY_SHORT: dict[str, str] = {
     "religion": "دينية",
     "exams": "امتحانات",
     "rhetoric": "البلاغة",
+    "revision": "ليلة الامتحان",
 }
 
 _AR_DIGIT_TRANS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
