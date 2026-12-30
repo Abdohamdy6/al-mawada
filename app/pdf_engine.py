@@ -15,6 +15,7 @@ from app.config import settings
 BASE_DIR = Path(__file__).resolve().parent
 WORKSPACE_ROOT = BASE_DIR.parent
 NEW_PDF_DIR = WORKSPACE_ROOT / "new"
+BUNDLE_PDF_DIR = NEW_PDF_DIR / "الباقة الامتحانية الشاملة"
 DATA_DIR = BASE_DIR / "data"
 FONTS_DIR = BASE_DIR / "fonts"
 TEMPLATES_DIR = DATA_DIR / "templates"
@@ -77,6 +78,15 @@ PDF_SOURCES: dict[str, Path] = {
     "short_3": NEW_PDF_DIR / "سلسلة_المودة_مذكرة_كتاب_الوزارة_عربي_٣ع_الترم_الأول_٢٠٢٧ (3)(1).pdf",
     "rev_1": NEW_PDF_DIR / "سلسلة_المودة_مراجعة_ليلة_الامتحان_أولى_إعدادي_معدل.pdf",
     "rev_2": NEW_PDF_DIR / "سلسلة_الأوائل_مراجعة_ليلة_الامتحان_ثانية_إعدادي_ترم1_2027_حمدي_مريم.pdf",
+    "pkg1_rev": BUNDLE_PDF_DIR / "سلسلة_المودة_مراجعة_ليلة_الامتحان_أولى_إعدادي_عربي_2026_معدل_حمدي_مريم (1).pdf",
+    "pkg1_exams": BUNDLE_PDF_DIR / "امتحانات_اللغة_العربية_اولى_اعدادي_ترم_اول_2026_2027_منهج_رئيسي.pdf",
+    "pkg1_100q": BUNDLE_PDF_DIR / "امتحان_شامل_100_سؤال_أولى_إعدادي_سلسلة_المودة (1).pdf",
+    "pkg1_nahw": BUNDLE_PDF_DIR / "سلسلة_الوصال_المراجعة_الشاملة_في_النحو_أولى_إعدادي_ترم1_أسماء_عادل_فكري.pdf",
+    "pkg2_rev": BUNDLE_PDF_DIR / "سلسلة_المودة_مراجعة_ليلة_الامتحان_ثانية_إعدادي_عربي_2027_معدل_حمدي_مريم.pdf",
+    "pkg2_exams": BUNDLE_PDF_DIR / "نماذج_نصف_العام_20_اختبار_رأسي_صفحتان_ثانية_إعدادي_2027 (2).pdf",
+    "pkg2_nahw": BUNDLE_PDF_DIR / "سلسلة_الوصال_مراجعة_النحو_الشاملة_ثانية_إعدادي_ترم1_أسماء_عادل_فكري.pdf",
+    "pkg3_exam": BUNDLE_PDF_DIR / "AlMawadda_3Prep_Double_Exam_Term1_2027.pdf",
+    "pkg3_nahw": BUNDLE_PDF_DIR / "nahw_51_models_50_tarakomi_prep3_2027(1).pdf",
 }
 
 # Product catalog ID (1..26) -> list of (file_key, clean Arabic label for download buttons & filenames)
@@ -124,6 +134,21 @@ PRODUCT_FILES: dict[int, list[tuple[str, str]]] = {
     26: [("rel_6", "مذكرة التربية الدينية — الصف السادس الابتدائي")],
     27: [("rev_1", "مراجعة ليلة الامتحان — الصف الأول الإعدادي")],
     28: [("rev_2", "مراجعة ليلة الامتحان الشاملة — الصف الثاني الإعدادي")],
+    29: [
+        ("pkg1_rev", "مراجعة ليلة الامتحان — الصف الأول الإعدادي"),
+        ("pkg1_exams", "20 امتحاناً نهائياً — الصف الأول الإعدادي"),
+        ("pkg1_100q", "امتحان شامل 100 سؤال — الصف الأول الإعدادي"),
+        ("pkg1_nahw", "المراجعة الشاملة في النحو (150 سؤالاً) — الصف الأول الإعدادي"),
+    ],
+    30: [
+        ("pkg2_rev", "مراجعة ليلة الامتحان — الصف الثاني الإعدادي"),
+        ("pkg2_exams", "نماذج نصف العام (20 اختباراً) — الصف الثاني الإعدادي"),
+        ("pkg2_nahw", "مراجعة النحو الشاملة (170 سؤالاً) — الصف الثاني الإعدادي"),
+    ],
+    31: [
+        ("pkg3_exam", "امتحان مضاعف شامل — الصف الثالث الإعدادي"),
+        ("pkg3_nahw", "مراجعة النحو الشاملة والتراكمية — الصف الثالث الإعدادي"),
+    ],
 }
 
 ALL_PRODUCT_IDS: tuple[int, ...] = tuple(PRODUCT_FILES.keys())
@@ -381,6 +406,33 @@ SHOWCASE_FILE_PAGES: dict[int, list[tuple[str, int, str]]] = {
         ("rev_2", 19, "بنك الظواهر البلاغية والمفاهيم الأدبية"),
         ("rev_2", 20, "بنك قطع النحو المقررة المجابة"),
         ("rev_2", 21, "الاختبار الشامل الأول"),
+    ],
+    29: [
+        ("pkg1_rev", 0, "غلاف مراجعة ليلة الامتحان"),
+        ("pkg1_rev", 1, "مراجعة ليلة الامتحان — الدرس الأول"),
+        ("pkg1_rev", 21, "ملحق الهمزات والاستماع والإملاء"),
+        ("pkg1_exams", 0, "غلاف بنك 20 امتحاناً نهائياً"),
+        ("pkg1_exams", 1, "نموذج الامتحان النهائي الأول"),
+        ("pkg1_100q", 0, "الامتحان الشامل — 100 سؤال"),
+        ("pkg1_nahw", 0, "مراجعة النحو الشاملة — 150 سؤالاً"),
+    ],
+    30: [
+        ("pkg2_rev", 0, "غلاف مراجعة ليلة الامتحان"),
+        ("pkg2_rev", 1, "مراجعة ليلة الامتحان — الدرس الأول"),
+        ("pkg2_rev", 21, "ملحق المعلم ومفتاح الإجابات"),
+        ("pkg2_exams", 0, "غلاف نماذج نصف العام (20 اختباراً)"),
+        ("pkg2_exams", 1, "نموذج اختبار نصف العام الأول — وجه 1"),
+        ("pkg2_exams", 2, "نموذج اختبار نصف العام الأول — وجه 2"),
+        ("pkg2_nahw", 0, "مراجعة النحو الشاملة — 170 سؤالاً"),
+    ],
+    31: [
+        ("pkg3_exam", 0, "الامتحان المضاعف الشامل — صفحة 1"),
+        ("pkg3_exam", 1, "الامتحان المضاعف الشامل — صفحة 2"),
+        ("pkg3_exam", 2, "الامتحان المضاعف الشامل — صفحة 3"),
+        ("pkg3_exam", 3, "الامتحان المضاعف الشامل — صفحة 4"),
+        ("pkg3_nahw", 0, "مراجعة النحو الشاملة — صفحة 1"),
+        ("pkg3_nahw", 1, "مراجعة النحو الشاملة — صفحة 2"),
+        ("pkg3_nahw", 3, "أسئلة النحو التراكمية — صفحة 4"),
     ],
 }
 
@@ -808,6 +860,52 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
             fitz.Rect(120, 186, 475, 236),
             fitz.Rect(92, 618, 512, 658),
         ]
+    elif file_key == "pkg1_rev":
+        cover_rects = [
+            fitz.Rect(105, 214, 490, 266),
+            fitz.Rect(175, 562, 420, 624),
+        ]
+    elif file_key == "pkg1_exams":
+        cover_rects = [
+            fitz.Rect(110, 136, 485, 182),
+            fitz.Rect(205, 536, 390, 600),
+        ]
+    elif file_key == "pkg1_100q":
+        cover_rects = [
+            fitz.Rect(410, 20, 566, 69),
+            fitz.Rect(18, 816, 578, 840),
+        ]
+    elif file_key == "pkg1_nahw":
+        cover_rects = [
+            fitz.Rect(22, 18, 574, 54),
+            fitz.Rect(130, 818, 465, 840),
+        ]
+    elif file_key == "pkg2_rev":
+        cover_rects = [
+            fitz.Rect(105, 171, 490, 212),
+            fitz.Rect(175, 606, 420, 667),
+        ]
+    elif file_key == "pkg2_exams":
+        cover_rects = [
+            fitz.Rect(112, 236, 483, 405),
+            fitz.Rect(215, 536, 380, 604),
+        ]
+    elif file_key == "pkg2_nahw":
+        cover_rects = [
+            fitz.Rect(422, 22, 570, 56),
+            fitz.Rect(18, 819, 578, 840),
+        ]
+    elif file_key == "pkg3_exam":
+        cover_rects = [
+            fitz.Rect(318, 46, 554, 83),
+            fitz.Rect(40, 47, 146, 84),
+            fitz.Rect(75, 815, 520, 838),
+        ]
+    elif file_key == "pkg3_nahw":
+        cover_rects = [
+            fitz.Rect(422, 38, 542, 72),
+            fitz.Rect(58, 38, 165, 72),
+        ]
 
     _apply_redactions_safe(p0, cover_rects)
 
@@ -1046,6 +1144,45 @@ def _redact_cover_and_inner(doc: fitz.Document, file_key: str) -> None:
             rects.append(fitz.Rect(28, 788, 225, 813))
         elif file_key == "rev_2":
             pass
+        elif file_key == "pkg1_rev":
+            rects.append(fitz.Rect(110, 814, 485, 836))
+            if pi == 21:
+                rects.append(fitz.Rect(80, 785, 515, 809))
+        elif file_key == "pkg1_exams":
+            pnum = pi + 1
+            if pnum <= 41:
+                if pnum % 2 == 0:
+                    rects.append(fitz.Rect(406, 25, 560, 46))
+                rects.append(fitz.Rect(26, 796, 210, 818))
+            elif pnum == 42:
+                rects.append(fitz.Rect(40, 18, 555, 63))
+        elif file_key == "pkg1_100q":
+            rects.append(fitz.Rect(376, 20, 566, 49))
+            rects.append(fitz.Rect(18, 816, 578, 840))
+        elif file_key == "pkg1_nahw":
+            rects.append(fitz.Rect(130, 818, 465, 840))
+            if pi == 3:
+                rects.append(fitz.Rect(90, 730, 505, 753))
+        elif file_key == "pkg2_rev":
+            rects.append(fitz.Rect(110, 814, 485, 836))
+            if pi == 21:
+                rects.append(fitz.Rect(50, 34, 240, 60))
+        elif file_key == "pkg2_exams":
+            pnum = pi + 1
+            if pnum % 2 == 0:
+                rects.append(fitz.Rect(280, 14, 565, 33))
+                rects.append(fitz.Rect(28, 14, 126, 33))
+            else:
+                rects.append(fitz.Rect(28, 14, 240, 34))
+            rects.append(fitz.Rect(120, 820, 475, 841))
+        elif file_key == "pkg2_nahw":
+            rects.append(fitz.Rect(18, 819, 578, 840))
+        elif file_key == "pkg3_exam":
+            rects.append(fitz.Rect(75, 815, 520, 838))
+            if pi == 3:
+                rects.append(fitz.Rect(55, 659, 540, 698))
+        elif file_key == "pkg3_nahw":
+            rects.append(fitz.Rect(70, 2, 525, 22))
 
         # Span-level keyword fallback guard strictly within header/footer zones
         if file_key in ("1", "2", "3"):
@@ -1690,6 +1827,186 @@ def _stamp_file_cover(
             css=base_css,
             archive=FONT_ARCHIVE,
         )
+    elif file_key == "pkg1_rev":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        top_fs = 21 if len(top_title) <= 28 else 18
+        page.insert_htmlbox(
+            fitz.Rect(105, 221, 490, 266),
+            f'<div style="font-family:\'ArDisplay\';font-size:{top_fs}pt;color:#991B1B;line-height:1.25;">{_html_escape(top_title)}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(175, 569, 420, 624),
+            f'<div style="font-family:\'ArBold\';font-size:17pt;color:#16305C;line-height:1.25;">{t_raw_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:13pt;color:#991B1B;margin-top:3px;line-height:1.2;">{p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "pkg1_exams":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        top_fs = 22 if len(top_title) <= 28 else 18
+        page.insert_htmlbox(
+            fitz.Rect(110, 141, 485, 182),
+            f'<div style="font-family:\'ArDisplay\';font-size:{top_fs}pt;color:#1B3B6F;line-height:1.25;">{_html_escape(top_title)}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(205, 541, 390, 600),
+            f'<div style="font-family:\'ArBold\';font-size:18pt;color:#FEF3C7;line-height:1.25;">{t_raw_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:14.5pt;color:#FFFFFF;margin-top:4px;line-height:1.2;">{p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "pkg1_100q":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        page.insert_htmlbox(
+            fitz.Rect(408, 22, 565, 68),
+            f'<div style="font-family:\'ArBold\';font-size:9.6pt;color:#1E3A8A;line-height:1.22;text-align:center;">{_html_escape(top_title)}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:7.8pt;color:#B91C1C;margin-top:2px;line-height:1.2;text-align:center;">{t_raw_esc} — {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(140, 819, 574, 839),
+            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#1E3A8A;text-align:left;line-height:1.2;">{_html_escape(top_title)} — {t_raw_esc} — {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(22, 819, 130, 839),
+            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#1E3A8A;text-align:right;line-height:1.2;">صفحة ١ من ٤</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "pkg1_nahw":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        page.insert_htmlbox(
+            fitz.Rect(300, 18, 570, 35),
+            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#0F2C59;text-align:left;line-height:1.2;">{_html_escape(top_title)}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(26, 18, 290, 35),
+            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#0F2C59;text-align:right;line-height:1.2;">{t_raw_esc} | {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(80, 33, 515, 55),
+            f'<div style="font-family:\'ArBold\';font-size:13pt;color:#B91C1C;text-align:center;line-height:1.2;">المراجعة الشاملة في النحو من كتاب الوزارة (١٥٠ سؤالاً)</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(80, 821, 515, 840),
+            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#0F2C59;text-align:center;line-height:1.2;">{_html_escape(top_title)} — {t_raw_esc} ({p_esc}) — صفحة ١ من ٤</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "pkg2_rev":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        top_fs = 21 if len(top_title) <= 28 else 18
+        page.insert_htmlbox(
+            fitz.Rect(105, 174, 490, 212),
+            f'<div style="font-family:\'ArDisplay\';font-size:{top_fs}pt;color:#991B1B;line-height:1.22;">{_html_escape(top_title)}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(175, 613, 420, 667),
+            f'<div style="font-family:\'ArBold\';font-size:17pt;color:#16305C;line-height:1.25;">{t_raw_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:13pt;color:#991B1B;margin-top:3px;line-height:1.2;">{p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "pkg2_exams":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        top_fs = 23 if len(top_title) <= 28 else 19
+        page.insert_htmlbox(
+            fitz.Rect(115, 240, 480, 398),
+            f'<div style="font-family:\'ArDisplay\';font-size:{top_fs}pt;color:#1E3A8A;line-height:1.3;">{_html_escape(top_title)}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:20pt;color:#B91C1C;margin-top:10px;line-height:1.25;">نماذج نصف العام الشاملة</div>'
+            f'<div style="font-family:\'ArBold\';font-size:15pt;color:#B91C1C;margin-top:6px;line-height:1.28;">(٢٠ اختبارًا بالمواصفات الكاملة ٦٠ ÷ ٢ = ٣٠)</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(215, 543, 380, 604),
+            f'<div style="font-family:\'ArBold\';font-size:19pt;color:#0F172A;line-height:1.25;">{t_raw_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:16pt;color:#1D4ED8;margin-top:3px;line-height:1.2;">{p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "pkg2_nahw":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        page.insert_htmlbox(
+            fitz.Rect(422, 24, 570, 56),
+            f'<div style="font-family:\'ArBold\';font-size:9.0pt;color:#0F296B;line-height:1.22;text-align:center;">{_html_escape(top_title)}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:7.6pt;color:#991B1B;margin-top:1px;line-height:1.2;text-align:center;">{t_raw_esc} | {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(140, 822, 574, 840),
+            f'<div style="font-family:\'ArBold\';font-size:8.6pt;color:#991B1B;text-align:left;line-height:1.2;">{_html_escape(top_title)} — {t_raw_esc} | {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(22, 822, 130, 840),
+            f'<div style="font-family:\'ArBold\';font-size:8.6pt;color:#0F296B;text-align:right;line-height:1.2;">صفحة ١ من ٤</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "pkg3_exam":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        page.insert_htmlbox(
+            fitz.Rect(318, 48, 550, 82),
+            f'<div style="font-family:\'ArBold\';font-size:9.4pt;color:#1E3A8A;text-align:left;line-height:1.3;">{_html_escape(top_title)}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:8.6pt;color:#1E3A8A;text-align:left;line-height:1.25;">الصف الثالث الإعدادي — الفصل الدراسي الأول</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(42, 48, 145, 83),
+            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#B91C1C;text-align:center;line-height:1.25;">{t_raw_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:8.6pt;color:#B91C1C;text-align:center;line-height:1.2;">ت: {p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(65, 818, 530, 837),
+            f'<div style="font-family:\'ArBold\';font-size:8.8pt;color:#1E3A8A;text-align:center;line-height:1.2;">{_html_escape(top_title)} — {t_raw_esc} ({p_esc}) | صفحة ١ من ٤</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+    elif file_key == "pkg3_nahw":
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        page.insert_htmlbox(
+            fitz.Rect(422, 40, 542, 72),
+            f'<div style="font-family:\'ArBold\';font-size:8.6pt;color:#1E3A8A;text-align:center;line-height:1.25;">{_html_escape(top_title)}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
+        page.insert_htmlbox(
+            fitz.Rect(58, 40, 165, 72),
+            f'<div style="font-family:\'ArBold\';font-size:8.4pt;color:#1E3A8A;text-align:center;line-height:1.22;">{t_raw_esc}</div>'
+            f'<div style="font-family:\'ArBold\';font-size:8.2pt;color:#1E3A8A;text-align:center;line-height:1.2;">{p_esc}</div>',
+            css=base_css,
+            archive=FONT_ARCHIVE,
+        )
 
 
 def _stamp_file_inner(
@@ -2312,6 +2629,165 @@ def _stamp_file_inner(
             css=css_rev,
             archive=FONT_ARCHIVE,
         )
+    elif file_key.startswith("pkg"):
+        s_clean = series_name.strip()
+        top_title = s_clean if "اللغة العربية" in s_clean else f"{s_clean} في اللغة العربية"
+        s_top_esc = _html_escape(top_title)
+        pn_ar = _to_arabic_digits(str(page_num))
+        tp_ar = _to_arabic_digits(str(total_pages))
+        css_pkg = f"""
+        @font-face {{ font-family: 'ArBold'; src: url('{FONT_BOLD_NAME}'); }}
+        body {{ margin: 0; padding: 0; direction: rtl; font-family: 'ArBold', sans-serif; }}
+        """
+        if file_key == "pkg1_rev":
+            page.insert_htmlbox(
+                fitz.Rect(65, 817, 530, 836),
+                f'<div style="font-size:8.8pt;color:#1E3A8A;text-align:center;line-height:1.2;">{s_top_esc} — {t_esc} ({p_esc}) | صفحة {pn_ar} من {tp_ar}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+            if page_num == 22:
+                page.insert_htmlbox(
+                    fitz.Rect(50, 788, 545, 809),
+                    f'<div style="font-size:9.0pt;color:#16305C;text-align:center;line-height:1.2;">مع أطيب التمنيات بالنجاح والتفوق الدائم — {s_top_esc} — {t_esc} ({p_esc})</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+        elif file_key == "pkg1_exams":
+            if page_num <= 41:
+                if page_num % 2 == 0:
+                    page.insert_htmlbox(
+                        fitz.Rect(406, 27, 560, 46),
+                        f'<div style="font-size:8.6pt;color:#1B3B6F;text-align:left;line-height:1.2;">{s_top_esc}</div>',
+                        css=css_pkg,
+                        archive=FONT_ARCHIVE,
+                    )
+                page.insert_htmlbox(
+                    fitz.Rect(24, 799, 224, 818),
+                    f'<div style="font-size:8.2pt;color:#1B3B6F;text-align:right;line-height:1.2;">{s_esc} — {t_esc} ({p_esc})</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+            elif page_num == 42:
+                page.insert_htmlbox(
+                    fitz.Rect(42, 20, 553, 62),
+                    f'<div style="text-align:center;line-height:1.28;">'
+                    f'<div style="font-size:13pt;color:#FEF3C7;">نموذج الإجابة النموذجي الشامل (دقيق بنسبة ١٠٠٪)</div>'
+                    f'<div style="font-size:8.4pt;color:#FFFFFF;margin-top:2px;">إجابات الـ ٢٠ اختبارًا النهائيًا — الصف الأول الإعدادي — الفصل الدراسي الأول ٢٠٢٦ / ٢٠٢٧م — {s_esc} ({t_esc})</div>'
+                    f'</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+        elif file_key == "pkg1_100q":
+            page.insert_htmlbox(
+                fitz.Rect(376, 21, 564, 49),
+                f'<div style="font-size:8.3pt;color:#1E3A8A;text-align:center;line-height:1.2;">{s_top_esc}</div>'
+                f'<div style="font-size:7.6pt;color:#1E3A8A;text-align:center;line-height:1.18;">{t_esc}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+            page.insert_htmlbox(
+                fitz.Rect(140, 819, 574, 839),
+                f'<div style="font-size:8.8pt;color:#1E3A8A;text-align:left;line-height:1.2;">{s_top_esc} — {t_esc} — {p_esc}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+            page.insert_htmlbox(
+                fitz.Rect(22, 819, 130, 839),
+                f'<div style="font-size:8.8pt;color:#1E3A8A;text-align:right;line-height:1.2;">صفحة {pn_ar} من {tp_ar}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+        elif file_key == "pkg1_nahw":
+            page.insert_htmlbox(
+                fitz.Rect(80, 821, 515, 840),
+                f'<div style="font-size:8.8pt;color:#0F2C59;text-align:center;line-height:1.2;">{s_top_esc} — {t_esc} ({p_esc}) — صفحة {pn_ar} من {tp_ar}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+            if page_num == 4:
+                page.insert_htmlbox(
+                    fitz.Rect(65, 733, 530, 753),
+                    f'<div style="font-size:9.6pt;color:#B91C1C;text-align:center;line-height:1.2;">انتهت الأسئلة — مع أطيب الأمنيات بالتفوق والنجاح — {s_esc} ({t_esc})</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+        elif file_key == "pkg2_rev":
+            page.insert_htmlbox(
+                fitz.Rect(65, 817, 530, 836),
+                f'<div style="font-size:8.8pt;color:#1E3A8A;text-align:center;line-height:1.2;">{s_top_esc} — {t_esc} ({p_esc}) | صفحة {pn_ar} من {tp_ar}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+            if page_num == 22:
+                page.insert_htmlbox(
+                    fitz.Rect(50, 39, 240, 58),
+                    f'<div style="font-size:8.8pt;color:#FFFFFF;text-align:center;line-height:1.2;">{s_esc} — {t_esc}</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+        elif file_key == "pkg2_exams":
+            if page_num % 2 == 0:
+                page.insert_htmlbox(
+                    fitz.Rect(280, 17, 563, 33),
+                    f'<div style="font-size:8.4pt;color:#1E3A8A;text-align:left;line-height:1.2;">{s_top_esc} — {t_esc}</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+                page.insert_htmlbox(
+                    fitz.Rect(28, 17, 126, 33),
+                    f'<div style="font-size:8.6pt;color:#1E3A8A;text-align:right;line-height:1.2;">{p_esc}</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+            else:
+                page.insert_htmlbox(
+                    fitz.Rect(28, 17, 255, 34),
+                    f'<div style="font-size:8.0pt;color:#1E3A8A;text-align:right;line-height:1.2;">{s_esc} — {t_esc} ({p_esc})</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+            page.insert_htmlbox(
+                fitz.Rect(75, 823, 520, 841),
+                f'<div style="font-size:8.8pt;color:#1E3A8A;text-align:center;line-height:1.2;">{s_top_esc} — {t_esc} ({p_esc}) | صفحة {pn_ar} من {tp_ar}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+        elif file_key == "pkg2_nahw":
+            page.insert_htmlbox(
+                fitz.Rect(140, 822, 574, 840),
+                f'<div style="font-size:8.6pt;color:#991B1B;text-align:left;line-height:1.2;">{s_top_esc} — {t_esc} | {p_esc}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+            page.insert_htmlbox(
+                fitz.Rect(22, 822, 130, 840),
+                f'<div style="font-size:8.6pt;color:#0F296B;text-align:right;line-height:1.2;">صفحة {pn_ar} من {tp_ar}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+        elif file_key == "pkg3_exam":
+            page.insert_htmlbox(
+                fitz.Rect(65, 818, 530, 837),
+                f'<div style="font-size:8.8pt;color:#1E3A8A;text-align:center;line-height:1.2;">{s_top_esc} — {t_esc} ({p_esc}) | صفحة {pn_ar} من {tp_ar}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
+            if page_num == 4:
+                page.insert_htmlbox(
+                    fitz.Rect(48, 661, 548, 697),
+                    f'<div style="font-size:9.2pt;color:#1E3A8A;text-align:center;line-height:1.28;">انتهت الأسئلة — مع أطيب التمنيات بالنجاح والتفوق الباهر — {s_top_esc}</div>'
+                    f'<div style="font-size:8.8pt;color:#B91C1C;text-align:center;line-height:1.2;">({t_esc})</div>',
+                    css=css_pkg,
+                    archive=FONT_ARCHIVE,
+                )
+        elif file_key == "pkg3_nahw":
+            page.insert_htmlbox(
+                fitz.Rect(45, 5, 550, 22),
+                f'<div style="font-size:8.0pt;color:#1E3A8A;text-align:center;line-height:1.2;">{s_top_esc} — الصف الثالث الإعدادي (٢٠٢٦/٢٠٢٧م) — {t_esc} • {p_esc}</div>',
+                css=css_pkg,
+                archive=FONT_ARCHIVE,
+            )
     else:
         if file_key == "3" and page_num == 119:
             css = f"""
@@ -2559,7 +3035,7 @@ def _build_footer_png_for_file(file_key: str, series_name: str, teacher_name: st
         return _make_footer_png(footer_text, "#1E3A5F", 380, 20, align="left", font_size_pt=8.8)
     if file_key == "rel_5":
         return b""
-    if file_key in ("rev_1", "rev_2"):
+    if file_key in ("rev_1", "rev_2") or file_key.startswith("pkg"):
         return b""
     if file_key.startswith("rel_"):
         footer_text = f"{series_name.strip()}  |  {_format_prep_label(teacher_name)}  |  ت: {phone.strip()}"

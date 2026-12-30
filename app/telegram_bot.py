@@ -57,6 +57,8 @@ def _format_nb_short(nb: dict[str, Any]) -> str:
     nid = int(nb.get("id", 0))
     if cat == "exams" and nid in (17, 18):
         return f"امتحانات الوزارة+110 ({grade})"
+    if cat == "exams" and nid in (29, 30, 31):
+        return f"الباقة الامتحانية الشاملة ({grade})"
     if cat == "arabic" and nid in (23, 24, 25):
         return f"المختصرة الشاملة — {grade}"
     return f"{CATEGORY_SHORT.get(cat, cat)} — {grade}"
@@ -69,6 +71,8 @@ def _format_nb_button_label(nb: dict[str, Any], selected: bool) -> str:
     nid = int(nb.get("id", 0))
     if cat == "exams" and nid in (17, 18):
         return f"{mark} {grade} (كتاب الوزارة + 110)"
+    if cat == "exams" and nid in (29, 30, 31):
+        return f"{mark} {grade} (الباقة الامتحانية الشاملة)"
     if cat == "arabic" and nid in (23, 24, 25):
         return f"{mark} {grade} (المختصرة الشاملة — 50 ج)"
     return f"{mark} {grade}"
